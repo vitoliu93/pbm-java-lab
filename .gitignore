@@ -17,6 +17,12 @@ buildNumber.properties
 *.ipr
 out/
 
+# VS Code / Eclipse
+.classpath
+.factorypath
+.project
+.settings/
+
 # Java / JVM dumps & logs
 *.class
 *.log
