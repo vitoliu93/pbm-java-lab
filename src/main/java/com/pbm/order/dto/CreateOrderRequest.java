@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,9 +15,11 @@ import java.math.BigDecimal;
 public class CreateOrderRequest {
 
     @NotNull(message = "不能为空")
+    @Positive(message = "必须大于 0")
     private Long memberId;
 
     @NotBlank(message = "不能为空")
+    @Size(max = 128, message = "最多 128 个字")
     private String drugName;
 
     @NotNull(message = "不能为空")

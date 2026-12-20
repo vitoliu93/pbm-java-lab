@@ -1,13 +1,14 @@
 package com.pbm.order.controller;
 
 import com.jayway.jsonpath.JsonPath;
-import com.pbm.order.store.OrderStore;
+import com.pbm.order.mapper.OrderMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -21,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 class OrderApiTest {
 
     private static final String URL = "/api/v1/orders";
@@ -34,7 +36,7 @@ class OrderApiTest {
     private MockMvc mockMvc;
 
     @MockitoSpyBean
-    private OrderStore orderStore;
+    private OrderMapper orderMapper;
 
     @Test
     @DisplayName("下单后能查到同一个订单，且不返回操作人手机号")
@@ -46,11 +48,13 @@ class OrderApiTest {
                 .andExpect(jsonPath("$.code").value("200000"))
                 .andReturn().getResponse().getContentAsString();
         String orderNo = JsonPath.read(body, "$.result.orderNo");
+        String createdAt = JsonPath.read(body, "$.result.createdAt");
 
         mockMvc.perform(get(URL + "/" + orderNo).header(OPERATOR_HEADER, OPERATOR))
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.result.orderNo").value(orderNo))
                 .andExpect(jsonPath("$.result.totalAmount").value(3870.30))
+                .andExpect(jsonPath("$.result.createdAt").value(createdAt))
                 .andExpect(jsonPath("$.result.operatorPhoneNo").doesNotExist());
     }
 
@@ -74,6 +78,55 @@ class OrderApiTest {
     }
 
     @Test
+    @DisplayName("药品名超过 128 个字：400001，不会等到写库才报错")
+    void drugNameTooLong() throws Exception {
+        String body = VALID_BODY.replace("阿达木单抗", "药".repeat(129));
+
+        mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(jsonPath("$.code").value("400001"))
+                .andExpect(jsonPath("$.subMessage").value(containsString("drugName")));
+    }
+
+    @Test
+    @DisplayName("操作人超过 32 个字符：401001")
+    void operatorTooLong() throws Exception {
+        mockMvc.perform(post(URL).header(OPERATOR_HEADER, "1".repeat(33))
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(jsonPath("$.code").value("401001"));
+    }
+
+    @Test
+    @DisplayName("数量写成 1.5：400001，不能悄悄变成 1")
+    void decimalQuantity() throws Exception {
+        String body = VALID_BODY.replace("\"quantity\":3", "\"quantity\":1.5");
+
+        mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(jsonPath("$.code").value("400001"));
+    }
+
+    @Test
+    @DisplayName("会员 ID 为 0：400001")
+    void invalidMemberId() throws Exception {
+        String body = VALID_BODY.replace("1001", "0");
+
+        mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(jsonPath("$.code").value("400001"));
+    }
+
+    @Test
+    @DisplayName("JSON 后面多出内容：400001")
+    void trailingContent() throws Exception {
+        String body = VALID_BODY + "xyz";
+
+        mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(jsonPath("$.code").value("400001"));
+    }
+
+    @Test
     @DisplayName("JSON 写错：400001")
     void malformedJson() throws Exception {
         mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
@@ -92,7 +145,7 @@ class OrderApiTest {
     @Test
     @DisplayName("存储失败：HTTP 500 和 500000，不能返回成功")
     void storeFailure() throws Exception {
-        doThrow(new IllegalStateException("模拟存储失败")).when(orderStore).save(any());
+        doThrow(new IllegalStateException("模拟存储失败")).when(orderMapper).insert(any());
 
         mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
                         .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))

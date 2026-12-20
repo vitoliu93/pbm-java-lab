@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 @Setter
 public class OrderDO {
 
+    private Long id;
     private String orderNo;
     private Long memberId;
     private String drugName;

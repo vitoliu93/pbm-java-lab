@@ -4,20 +4,23 @@ import com.pbm.order.common.BusinessException;
 import com.pbm.order.common.ErrorCode;
 import com.pbm.order.dto.CreateOrderRequest;
 import com.pbm.order.entity.OrderDO;
-import com.pbm.order.store.OrderStore;
+import com.pbm.order.mapper.OrderMapper;
 import com.pbm.order.vo.OrderVO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 class OrderServiceTest {
 
-    private final OrderStore orderStore = new OrderStore();
-    private final OrderService orderService = new OrderService(orderStore);
+    private final OrderMapper orderMapper = mock(OrderMapper.class);
+    private final OrderService orderService = new OrderService(orderMapper);
 
     @Test
     @DisplayName("下单：总金额 = 单价 × 数量，状态为 INIT")
@@ -29,13 +32,14 @@ class OrderServiceTest {
     }
 
     @Test
-    @DisplayName("下单：订单和操作人都存进去了")
-    void createOrder_savesOrderWithOperator() {
+    @DisplayName("下单：交给 Mapper 的订单带有操作人")
+    void createOrder_insertsOrderWithOperator() {
         OrderVO order = orderService.createOrder(buildRequest(), "13800000000");
 
-        OrderDO saved = orderStore.findByOrderNo(order.getOrderNo());
-        assertThat(saved).isNotNull();
-        assertThat(saved.getOperatorPhoneNo()).isEqualTo("13800000000");
+        ArgumentCaptor<OrderDO> captor = ArgumentCaptor.forClass(OrderDO.class);
+        verify(orderMapper).insert(captor.capture());
+        assertThat(captor.getValue().getOrderNo()).isEqualTo(order.getOrderNo());
+        assertThat(captor.getValue().getOperatorPhoneNo()).isEqualTo("13800000000");
     }
 
     @Test

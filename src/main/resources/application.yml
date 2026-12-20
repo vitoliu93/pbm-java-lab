@@ -4,3 +4,21 @@ server:
 spring:
   application:
     name: pbm-order
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+      fail-on-trailing-tokens: true
+  servlet:
+    multipart:
+      enabled: false
+  datasource:
+    url: jdbc:mysql://localhost:3306/pbm_order
+    username: pbm
+    password: ${MYSQL_PASSWORD:pbm_dev}
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+
+logging:
+  level:
+    com.pbm.order.mapper: debug

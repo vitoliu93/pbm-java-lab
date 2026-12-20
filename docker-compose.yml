@@ -1,0 +1,22 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: pbm-mysql
+    ports:
+      - "127.0.0.1:3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root_dev
+      MYSQL_DATABASE: pbm_order
+      MYSQL_USER: pbm
+      MYSQL_PASSWORD: pbm_dev
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysql", "-h127.0.0.1", "-upbm", "-ppbm_dev", "-e", "SELECT 1", "pbm_order"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  mysql-data:

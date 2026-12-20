@@ -7,7 +7,7 @@ public enum ErrorCode {
 
     PARAM_INVALID("400001", "参数错误"),
     REQUEST_NOT_SUPPORTED("400002", "请求路径、方法或格式不支持"),
-    OPERATOR_MISSING("401001", "缺少操作人信息"),
+    OPERATOR_INVALID("401001", "操作人信息缺失或不合法"),
     ORDER_NOT_FOUND("404001", "订单不存在"),
     SYSTEM_ERROR("500000", "系统异常，请稍后重试");
 

@@ -4,22 +4,23 @@ import com.pbm.order.common.BusinessException;
 import com.pbm.order.common.ErrorCode;
 import com.pbm.order.dto.CreateOrderRequest;
 import com.pbm.order.entity.OrderDO;
-import com.pbm.order.store.OrderStore;
+import com.pbm.order.mapper.OrderMapper;
 import com.pbm.order.vo.OrderVO;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 @Service
 public class OrderService {
 
-    private final OrderStore orderStore;
+    private final OrderMapper orderMapper;
 
-    public OrderService(OrderStore orderStore) {
-        this.orderStore = orderStore;
+    public OrderService(OrderMapper orderMapper) {
+        this.orderMapper = orderMapper;
     }
 
     public OrderVO createOrder(CreateOrderRequest request, String operatorPhoneNo) {
@@ -37,14 +38,14 @@ public class OrderService {
         order.setTotalAmount(totalAmount);
         order.setStatus("INIT");
         order.setOperatorPhoneNo(operatorPhoneNo);
-        order.setCreatedAt(LocalDateTime.now());
+        order.setCreatedAt(LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS));
 
-        orderStore.save(order);
+        orderMapper.insert(order);
         return toVO(order);
     }
 
     public OrderVO getOrder(String orderNo) {
-        OrderDO order = orderStore.findByOrderNo(orderNo);
+        OrderDO order = orderMapper.selectByOrderNo(orderNo);
         if (order == null) {
             throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
         }
