@@ -1,5 +1,7 @@
 package com.pbm.order.service;
 
+import com.pbm.order.common.BusinessException;
+import com.pbm.order.common.ErrorCode;
 import com.pbm.order.dto.CreateOrderRequest;
 import com.pbm.order.entity.OrderDO;
 import com.pbm.order.store.OrderStore;
@@ -20,7 +22,7 @@ public class OrderService {
         this.orderStore = orderStore;
     }
 
-    public OrderVO createOrder(CreateOrderRequest request) {
+    public OrderVO createOrder(CreateOrderRequest request, String operatorPhoneNo) {
         BigDecimal quantity = BigDecimal.valueOf(request.getQuantity());
         BigDecimal totalAmount = request.getUnitPrice()
                 .multiply(quantity)
@@ -34,6 +36,7 @@ public class OrderService {
         order.setUnitPrice(request.getUnitPrice());
         order.setTotalAmount(totalAmount);
         order.setStatus("INIT");
+        order.setOperatorPhoneNo(operatorPhoneNo);
         order.setCreatedAt(LocalDateTime.now());
 
         orderStore.save(order);
@@ -43,7 +46,7 @@ public class OrderService {
     public OrderVO getOrder(String orderNo) {
         OrderDO order = orderStore.findByOrderNo(orderNo);
         if (order == null) {
-            return null;
+            throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
         }
         return toVO(order);
     }

@@ -17,5 +17,6 @@ public class OrderDO {
     private BigDecimal unitPrice;
     private BigDecimal totalAmount;
     private String status;
+    private String operatorPhoneNo;
     private LocalDateTime createdAt;
 }

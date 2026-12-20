@@ -23,11 +23,11 @@ public class ApiResponse<T> {
         return response;
     }
 
-    public static <T> ApiResponse<T> fail(String code, String message) {
+    public static <T> ApiResponse<T> fail(ErrorCode errorCode, String subMessage) {
         ApiResponse<T> response = new ApiResponse<>();
-        response.setCode(code);
-        response.setMessage(message);
-        response.setSubMessage("");
+        response.setCode(errorCode.getCode());
+        response.setMessage(errorCode.getMessage());
+        response.setSubMessage(subMessage);
         response.setSuccess(false);
         return response;
     }
