@@ -25,6 +25,7 @@ class OrderMapperTest {
     void insertThenSelect() {
         OrderDO order = new OrderDO();
         order.setOrderNo(UUID.randomUUID().toString());
+        order.setRequestId(UUID.randomUUID().toString());
         order.setMemberId(1001L);
         order.setDrugName("阿达木单抗");
         order.setQuantity(3);
@@ -39,5 +40,7 @@ class OrderMapperTest {
 
         assertThat(order.getId()).isNotNull();
         assertThat(saved).usingRecursiveComparison().isEqualTo(order);
+        assertThat(orderMapper.selectByRequestId(order.getRequestId()))
+                .usingRecursiveComparison().isEqualTo(order);
     }
 }

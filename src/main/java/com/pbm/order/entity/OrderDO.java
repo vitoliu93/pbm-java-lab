@@ -12,6 +12,7 @@ public class OrderDO {
 
     private Long id;
     private String orderNo;
+    private String requestId;
     private Long memberId;
     private String drugName;
     private Integer quantity;

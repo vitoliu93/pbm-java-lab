@@ -10,4 +10,6 @@ public interface OrderMapper {
     int insert(OrderDO order);
 
     OrderDO selectByOrderNo(@Param("orderNo") String orderNo);
+
+    OrderDO selectByRequestId(@Param("requestId") String requestId);
 }

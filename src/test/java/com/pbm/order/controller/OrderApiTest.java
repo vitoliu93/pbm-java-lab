@@ -12,6 +12,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.UUID;
+
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -28,9 +30,6 @@ class OrderApiTest {
     private static final String URL = "/api/v1/orders";
     private static final String OPERATOR_HEADER = "X-Pbm-Operator-PhoneNo";
     private static final String OPERATOR = "13800000000";
-    private static final String VALID_BODY = """
-            {"memberId":1001,"drugName":"阿达木单抗","quantity":3,"unitPrice":1290.10}
-            """;
 
     @Autowired
     private MockMvc mockMvc;
@@ -42,7 +41,7 @@ class OrderApiTest {
     @DisplayName("下单后能查到同一个订单，且不返回操作人手机号")
     void createThenGet() throws Exception {
         String body = mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
-                        .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                        .contentType(MediaType.APPLICATION_JSON).content(validBody()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.code").value("200000"))
@@ -61,7 +60,7 @@ class OrderApiTest {
     @Test
     @DisplayName("没带操作人：401001")
     void missingOperator() throws Exception {
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(validBody()))
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("401001"));
     }
@@ -69,7 +68,7 @@ class OrderApiTest {
     @Test
     @DisplayName("数量为 0：400001，并指出字段")
     void invalidQuantity() throws Exception {
-        String body = VALID_BODY.replace("\"quantity\":3", "\"quantity\":0");
+        String body = validBody().replace("\"quantity\":3", "\"quantity\":0");
 
         mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -80,7 +79,7 @@ class OrderApiTest {
     @Test
     @DisplayName("药品名超过 128 个字：400001，不会等到写库才报错")
     void drugNameTooLong() throws Exception {
-        String body = VALID_BODY.replace("阿达木单抗", "药".repeat(129));
+        String body = validBody().replace("阿达木单抗", "药".repeat(129));
 
         mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -92,14 +91,14 @@ class OrderApiTest {
     @DisplayName("操作人超过 32 个字符：401001")
     void operatorTooLong() throws Exception {
         mockMvc.perform(post(URL).header(OPERATOR_HEADER, "1".repeat(33))
-                        .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                        .contentType(MediaType.APPLICATION_JSON).content(validBody()))
                 .andExpect(jsonPath("$.code").value("401001"));
     }
 
     @Test
     @DisplayName("数量写成 1.5：400001，不能悄悄变成 1")
     void decimalQuantity() throws Exception {
-        String body = VALID_BODY.replace("\"quantity\":3", "\"quantity\":1.5");
+        String body = validBody().replace("\"quantity\":3", "\"quantity\":1.5");
 
         mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -109,7 +108,7 @@ class OrderApiTest {
     @Test
     @DisplayName("会员 ID 为 0：400001")
     void invalidMemberId() throws Exception {
-        String body = VALID_BODY.replace("1001", "0");
+        String body = validBody().replace("1001", "0");
 
         mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -119,7 +118,7 @@ class OrderApiTest {
     @Test
     @DisplayName("JSON 后面多出内容：400001")
     void trailingContent() throws Exception {
-        String body = VALID_BODY + "xyz";
+        String body = validBody() + "xyz";
 
         mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -148,9 +147,26 @@ class OrderApiTest {
         doThrow(new IllegalStateException("模拟存储失败")).when(orderMapper).insert(any());
 
         mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
-                        .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                        .contentType(MediaType.APPLICATION_JSON).content(validBody()))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("500000"));
+    }
+
+    @Test
+    @DisplayName("没带 requestId：400001")
+    void missingRequestId() throws Exception {
+        String body = validBody().replace("requestId", "other");
+
+        mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(jsonPath("$.code").value("400001"))
+                .andExpect(jsonPath("$.subMessage").value(containsString("requestId")));
+    }
+
+    private static String validBody() {
+        return """
+                {"requestId":"%s","memberId":1001,"drugName":"阿达木单抗","quantity":3,"unitPrice":1290.10}
+                """.formatted(UUID.randomUUID());
     }
 }

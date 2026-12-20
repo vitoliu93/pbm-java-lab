@@ -14,6 +14,10 @@ import java.math.BigDecimal;
 @Setter
 public class CreateOrderRequest {
 
+    @NotBlank(message = "不能为空")
+    @Size(max = 64, message = "最多 64 个字符")
+    private String requestId;
+
     @NotNull(message = "不能为空")
     @Positive(message = "必须大于 0")
     private Long memberId;

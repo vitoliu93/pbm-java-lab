@@ -4,6 +4,7 @@ import com.pbm.order.common.BusinessException;
 import com.pbm.order.common.ErrorCode;
 import com.pbm.order.dto.CreateOrderRequest;
 import com.pbm.order.entity.OrderDO;
+import com.pbm.order.mapper.OrderLogMapper;
 import com.pbm.order.mapper.OrderMapper;
 import com.pbm.order.vo.OrderVO;
 import org.junit.jupiter.api.DisplayName;
@@ -20,7 +21,8 @@ import static org.mockito.Mockito.verify;
 class OrderServiceTest {
 
     private final OrderMapper orderMapper = mock(OrderMapper.class);
-    private final OrderService orderService = new OrderService(orderMapper);
+    private final OrderLogMapper orderLogMapper = mock(OrderLogMapper.class);
+    private final OrderService orderService = new OrderService(orderMapper, orderLogMapper);
 
     @Test
     @DisplayName("下单：总金额 = 单价 × 数量，状态为 INIT")
@@ -53,6 +55,7 @@ class OrderServiceTest {
 
     private CreateOrderRequest buildRequest() {
         CreateOrderRequest request = new CreateOrderRequest();
+        request.setRequestId("req-1");
         request.setMemberId(1001L);
         request.setDrugName("阿达木单抗");
         request.setQuantity(3);
