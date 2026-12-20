@@ -1,6 +1,6 @@
 # ROADMAP.md — 迷你 PBM Java 微服务渐进路线
 
-> **当前状态**：`L1 已完成（l1-done），L2 进行中（已完成第 1 步 MySQL + MyBatis 落库、第 2 步 requestId 防重与事务、第 3 步动态 SQL 查询与关单；待做：第 4 步风险演示）`
+> **当前状态**：`L1 已完成（l1-done），L2 已完成（l2-done），L3 进行中`
 > 配套规则见 [AGENTS.md](AGENTS.md)。每完成一层更新本文件状态，并打 git tag（`l1-done` ~ `l6-done`）。
 
 ---
