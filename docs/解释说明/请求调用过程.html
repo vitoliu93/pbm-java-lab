@@ -75,7 +75,7 @@ aside{position:sticky;top:18px;align-self:start}
 </section>
 </main>
 <script>
-var A=['客户端','DispatcherServlet','OperatorInterceptor','OrderController','OrderService','OrderStore','GlobalExceptionHandler'];
+var A=['客户端','DispatcherServlet','OperatorInterceptor','OrderController','OrderService','OrderMapper','GlobalExceptionHandler'];
 var C=0,D=1,I=2,K=3,S=4,T=5,G=6;
 function call(f,t,l){return{k:'call',f:f,t:t,l:l}}
 function ret(f,t,l){return{k:'ret',f:f,t:t,l:l}}
@@ -86,12 +86,12 @@ function start(u){return[call(C,D,u),self(D,'查路由表和拦截器列表'),ca
 function handled(fn,code){return[call(D,G,fn),ret(G,D,'ApiResponse.fail(...)'),self(D,'ApiResponse → JSON'),ret(D,C,'200 · '+code)]}
 var post='POST /orders',get='GET /orders/{no}',pass=ret(I,D,'true，放行');
 var F=[
- {n:'下单成功',s:start(post).concat([pass,self(D,'JSON → CreateOrderRequest'),self(D,'@Valid 校验通过'),call(D,K,'createOrder()'),call(K,S,'createOrder()'),self(S,'算金额，组装 OrderDO'),call(S,T,'save()'),ret(T,S,'已保存'),self(S,'OrderDO → OrderVO','OrderService.toVO()'),ret(S,K,'OrderVO'),ret(K,D,'ApiResponse.ok(OrderVO)'),self(D,'ApiResponse → JSON'),ret(D,C,'200 · 200000')])},
- {n:'查询成功',s:start(get).concat([pass,self(D,'从路径取出 orderNo'),call(D,K,'getOrder()'),call(K,S,'getOrder()'),call(S,T,'findByOrderNo()'),ret(T,S,'OrderDO'),self(S,'OrderDO → OrderVO','OrderService.toVO()'),ret(S,K,'OrderVO'),ret(K,D,'ApiResponse.ok(OrderVO)'),self(D,'ApiResponse → JSON'),ret(D,C,'200 · 200000')])},
+ {n:'下单成功',s:start(post).concat([pass,self(D,'JSON → CreateOrderRequest'),self(D,'@Valid 校验通过'),call(D,K,'createOrder()'),call(K,S,'createOrder()'),self(S,'算金额，组装 OrderDO'),call(S,T,'insert()'),ret(T,S,'已写入 MySQL'),self(S,'OrderDO → OrderVO','OrderService.toVO()'),ret(S,K,'OrderVO'),ret(K,D,'ApiResponse.ok(OrderVO)'),self(D,'ApiResponse → JSON'),ret(D,C,'200 · 200000')])},
+ {n:'查询成功',s:start(get).concat([pass,self(D,'从路径取出 orderNo'),call(D,K,'getOrder()'),call(K,S,'getOrder()'),call(S,T,'selectByOrderNo()'),ret(T,S,'OrderDO'),self(S,'OrderDO → OrderVO','OrderService.toVO()'),ret(S,K,'OrderVO'),ret(K,D,'ApiResponse.ok(OrderVO)'),self(D,'ApiResponse → JSON'),ret(D,C,'200 · 200000')])},
  {n:'没带操作人',b:1,s:start(post).concat([err(I,D,'BusinessException')],handled('handleBusiness()','401001'))},
  {n:'JSON 写错',b:1,s:start(post).concat([pass,boom(D,'JSON 解析失败，抛异常')],handled('handleUnreadableBody()','400001'))},
  {n:'参数不合规',b:1,s:start(post).concat([pass,self(D,'JSON → CreateOrderRequest'),boom(D,'@Valid 不通过，抛异常')],handled('handleValidation()','400001'))},
- {n:'订单不存在',b:1,s:start(get).concat([pass,self(D,'从路径取出 orderNo'),call(D,K,'getOrder()'),call(K,S,'getOrder()'),call(S,T,'findByOrderNo()'),ret(T,S,'null'),err(S,D,'BusinessException，Controller 不处理')],handled('handleBusiness()','404001'))}
+ {n:'订单不存在',b:1,s:start(get).concat([pass,self(D,'从路径取出 orderNo'),call(D,K,'getOrder()'),call(K,S,'getOrder()'),call(S,T,'selectByOrderNo()'),ret(T,S,'null'),err(S,D,'BusinessException，Controller 不处理')],handled('handleBusiness()','404001'))}
 ];
 F.forEach(function(f){
  var st=[];f.bars=[];
