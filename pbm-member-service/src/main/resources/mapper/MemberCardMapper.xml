@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pbm.member.mapper.MemberCardMapper">
+
+    <resultMap id="BaseResultMap" type="com.pbm.member.entity.MemberCardDO">
+        <id column="id" property="id"/>
+        <result column="card_no" property="cardNo"/>
+        <result column="member_id" property="memberId"/>
+        <result column="remaining_count" property="remainingCount"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <select id="selectByMemberId" resultMap="BaseResultMap">
+        SELECT id, card_no, member_id, remaining_count, status, created_at, updated_at
+        FROM t_member_card
+        WHERE member_id = #{memberId}
+    </select>
+</mapper>

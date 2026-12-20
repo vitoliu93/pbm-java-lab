@@ -5,13 +5,15 @@ services:
     ports:
       - "127.0.0.1:3306:3306"
     environment:
+      TZ: Asia/Shanghai
       MYSQL_ROOT_PASSWORD: root_dev
       MYSQL_DATABASE: pbm_order
       MYSQL_USER: pbm
       MYSQL_PASSWORD: pbm_dev
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./sql/order/init.sql:/docker-entrypoint-initdb.d/order.sql:ro
+      - ./sql/member/init.sql:/docker-entrypoint-initdb.d/member.sql:ro
     healthcheck:
       test: ["CMD", "mysql", "-h127.0.0.1", "-upbm", "-ppbm_dev", "-e", "SELECT 1", "pbm_order"]
       interval: 2s
