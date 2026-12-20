@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一个请求的调用过程</title>
+<style>
+:root{--ink:#1d2530;--mute:#6d7783;--line:#d5dbe1;--bg:#f5f7f8;--card:#fff;--own:#0b6e5f;--ownbg:#e2f2ee;--fw:#4a5568;--fwbg:#e9edf1;--err:#c2371f;--errbg:#fdebe6;--sel:#fff3c9;
+--mono:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"PingFang SC",sans-serif;padding:28px 32px 48px}
+main{max-width:1500px;margin:auto}
+h1{font-size:24px;margin:0 0 20px}
+h2{font-size:16px;margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:18px}
+code{font-family:var(--mono);font-size:13px}
+.reg{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.reg>div{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
+.box{border-radius:7px;padding:7px 12px;width:100%;overflow-wrap:anywhere}
+.own{background:var(--ownbg);color:var(--own)}
+.fw{background:var(--fwbg);color:var(--fw)}
+.arr{color:var(--mute);font-size:13px}
+.hub{margin-top:5px;text-align:center}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;padding:6px 13px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button:focus-visible{outline:2px solid var(--own);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.bad[aria-pressed=true]{background:var(--err);border-color:var(--err)}
+.flow{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:22px}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;min-width:980px;height:auto}
+svg text{font-size:13px;fill:var(--ink)}
+svg .m{font-family:var(--mono);font-size:12px}
+.lab{paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+.hit{cursor:pointer;fill:transparent}
+.hit:hover{fill:#f0f3f5}
+.hit.on{fill:var(--sel)}
+aside{position:sticky;top:18px;align-self:start}
+.stack{display:flex;flex-direction:column;gap:5px;min-height:265px;justify-content:flex-end}
+.stack .box{font-family:var(--mono);font-size:12.5px;padding:9px 11px}
+.stack .top{outline:2px solid #e0b020}
+.stack .boom{background:var(--errbg);color:var(--err)}
+.nav{display:flex;gap:8px;align-items:center;margin-top:14px}
+.nav span{flex:1;text-align:center;color:var(--mute);font-variant-numeric:tabular-nums}
+.key{display:flex;gap:16px;margin-left:auto;font-size:13px;color:var(--mute)}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+@media(max-width:900px){body{padding:18px 14px}.flow{grid-template-columns:1fr}.reg{grid-template-columns:1fr}aside{position:static}.key{margin-left:0}}
+</style>
+</head>
+<body><main>
+<h1>一个请求的调用过程</h1>
+
+<section>
+<h2>启动时：Spring 扫描注解，登记到总入口</h2>
+<div class="reg">
+ <div><div class="box own"><code>@RestController</code><br><code>OrderController</code></div><div class="arr">↓ 登记</div><div class="box fw">路由表<br>路径 → 方法</div></div>
+ <div><div class="box own"><code>WebConfig</code> 点名登记<br><code>OperatorInterceptor</code></div><div class="arr">↓ 登记</div><div class="box fw">拦截器列表<br><code>/api/**</code> → 拦截器</div></div>
+ <div><div class="box own"><code>@RestControllerAdvice</code><br><code>GlobalExceptionHandler</code></div><div class="arr">↓ 登记</div><div class="box fw">异常处理表<br>异常类型 → 方法</div></div>
+</div>
+<div class="hub"><div class="arr">↓ 请求到来时查这三张表</div><div class="box fw"><code>DispatcherServlet</code>（所有请求的总入口）</div></div>
+</section>
+
+<section>
+<h2>请求到来时：谁调用谁</h2>
+<div class="bar" id="tabs"></div>
+<div class="flow">
+ <div class="scroll"><svg id="svg" role="img" aria-label="请求调用时序图"></svg></div>
+ <aside>
+  <h2>此刻的调用栈</h2>
+  <div class="stack" id="stack"></div>
+  <div class="nav"><button id="prev">上一步</button><span id="pos"></span><button id="next">下一步</button></div>
+ </aside>
+</div>
+</section>
+</main>
+<script>
+var A=['客户端','DispatcherServlet','OperatorInterceptor','OrderController','OrderService','OrderStore','GlobalExceptionHandler'];
+var C=0,D=1,I=2,K=3,S=4,T=5,G=6;
+function call(f,t,l){return{k:'call',f:f,t:t,l:l}}
+function ret(f,t,l){return{k:'ret',f:f,t:t,l:l}}
+function self(a,l,fn){return{k:'self',f:a,t:a,l:l,fn:fn}}
+function boom(a,l){return{k:'self',f:a,t:a,l:l,bad:1}}
+function err(f,t,l){return{k:'err',f:f,t:t,l:l,bad:1}}
+function start(u){return[call(C,D,u),self(D,'查路由表和拦截器列表'),call(D,I,'preHandle()')]}
+function handled(fn,code){return[call(D,G,fn),ret(G,D,'ApiResponse.fail(...)'),self(D,'ApiResponse → JSON'),ret(D,C,'200 · '+code)]}
+var post='POST /orders',get='GET /orders/{no}',pass=ret(I,D,'true，放行');
+var F=[
+ {n:'下单成功',s:start(post).concat([pass,self(D,'JSON → CreateOrderRequest'),self(D,'@Valid 校验通过'),call(D,K,'createOrder()'),call(K,S,'createOrder()'),self(S,'算金额，组装 OrderDO'),call(S,T,'save()'),ret(T,S,'已保存'),self(S,'OrderDO → OrderVO','OrderService.toVO()'),ret(S,K,'OrderVO'),ret(K,D,'ApiResponse.ok(OrderVO)'),self(D,'ApiResponse → JSON'),ret(D,C,'200 · 200000')])},
+ {n:'查询成功',s:start(get).concat([pass,self(D,'从路径取出 orderNo'),call(D,K,'getOrder()'),call(K,S,'getOrder()'),call(S,T,'findByOrderNo()'),ret(T,S,'OrderDO'),self(S,'OrderDO → OrderVO','OrderService.toVO()'),ret(S,K,'OrderVO'),ret(K,D,'ApiResponse.ok(OrderVO)'),self(D,'ApiResponse → JSON'),ret(D,C,'200 · 200000')])},
+ {n:'没带操作人',b:1,s:start(post).concat([err(I,D,'BusinessException')],handled('handleBusiness()','401001'))},
+ {n:'JSON 写错',b:1,s:start(post).concat([pass,boom(D,'JSON 解析失败，抛异常')],handled('handleUnreadableBody()','400001'))},
+ {n:'参数不合规',b:1,s:start(post).concat([pass,self(D,'JSON → CreateOrderRequest'),boom(D,'@Valid 不通过，抛异常')],handled('handleValidation()','400001'))},
+ {n:'订单不存在',b:1,s:start(get).concat([pass,self(D,'从路径取出 orderNo'),call(D,K,'getOrder()'),call(K,S,'getOrder()'),call(S,T,'findByOrderNo()'),ret(T,S,'null'),err(S,D,'BusinessException，Controller 不处理')],handled('handleBusiness()','404001'))}
+];
+F.forEach(function(f){
+ var st=[];f.bars=[];
+ f.s.forEach(function(m,i){
+  if(m.k==='call'){st.push({a:m.t,n:m.t===D?'DispatcherServlet.doDispatch()':A[m.t]+'.'+m.l,i:i});m.st=st.slice()}
+  else if(m.k==='self'){m.st=m.f===S&&!m.fn?st.slice():st.concat([{a:m.f,n:m.fn||m.l,bad:m.bad}])}
+  else{while(st.length&&st[st.length-1].a!==m.t){var p=st.pop();f.bars.push([p.a,p.i,i])}m.st=st.slice()}
+ });
+});
+var W=1190,X=[60,215,385,555,715,870,1070],TOP=58,RH=38,cur=0,step=0;
+var $=function(i){return document.getElementById(i)};
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function y(i){return TOP+30+i*RH}
+function draw(){
+ var f=F[cur],H=y(f.s.length)-6,o='';
+ o+='<defs>'+[['a','#1d2530'],['r','#8a949f'],['e','#c2371f']].map(function(c){return'<marker id="'+c[0]+'" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" fill="'+c[1]+'"/></marker>'}).join('')+'</defs>';
+ f.s.forEach(function(m,i){o+='<rect class="hit'+(i===step?' on':'')+'" data-i="'+i+'" x="0" y="'+(y(i)-24)+'" width="'+W+'" height="'+RH+'" rx="5"/>'});
+ A.forEach(function(n,i){
+  var own=i>1,w=i?Math.max(90,n.length*7.4+16):70;
+  o+='<line x1="'+X[i]+'" x2="'+X[i]+'" y1="40" y2="'+H+'" stroke="#d5dbe1" pointer-events="none"/>';
+  o+='<rect x="'+(X[i]-w/2)+'" y="10" width="'+w+'" height="30" rx="6" fill="'+(own?'#e2f2ee':'#e9edf1')+'"/><text class="'+(i?'m':'')+'" x="'+X[i]+'" y="29" text-anchor="middle" style="fill:'+(own?'#0b6e5f':'#4a5568')+'">'+n+'</text>';
+ });
+ f.bars.forEach(function(b){o+='<rect pointer-events="none" x="'+(X[b[0]]-5)+'" y="'+y(b[1])+'" width="10" height="'+((b[2]-b[1])*RH)+'" rx="2" fill="'+(b[0]>1?'#8fcabd':'#bcc5ce')+'"/>'});
+ f.s.forEach(function(m,i){
+  var Y=y(i),c=m.bad?'#c2371f':m.k==='ret'?'#8a949f':'#1d2530',mk=m.bad?'e':m.k==='ret'?'r':'a';
+  var tx,an='middle',ty=Y-6,d;
+  if(m.k==='self'){var x=X[m.f]+5;d='M'+x+' '+(Y-8)+'h16v14h-14';tx=x+24;an='start';ty=Y+3}
+  else{var g=m.t>m.f?1:-1;d='M'+(X[m.f]+g*(m.f?5:0))+' '+Y+'H'+(X[m.t]-g*(m.t?6:0));tx=m.k==='err'&&m.f===S?(X[D]+X[K])/2:(X[m.f]+X[m.t])/2}
+  o+='<g pointer-events="none"><path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="1.5" '+(m.k==='ret'||m.k==='err'?'stroke-dasharray="5 4" ':'')+'marker-end="url(#'+mk+')"/>';
+  o+='<text class="lab'+(/[\u4e00-\u9fff]/.test(m.l)?'':' m')+'" x="'+tx+'" y="'+ty+'" text-anchor="'+an+'" style="'+(m.bad?'fill:#c2371f;':'')+(i===step?'stroke:#fff3c9':'')+'">'+esc(m.l)+'</text></g>';
+ });
+ $('svg').setAttribute('viewBox','0 0 '+W+' '+(H+6));$('svg').innerHTML=o;
+ var s=f.s[step].st,h='';
+ for(var i=s.length-1;i>=0;i--)h+='<div class="box '+(s[i].bad?'boom':s[i].a>1?'own':'fw')+(i===s.length-1?' top':'')+'">'+esc(s[i].n)+'</div>';
+ $('stack').innerHTML=h+'<div class="box fw'+(s.length?'':' top')+'">Tomcat 线程</div>';
+ $('pos').textContent=(step+1)+' / '+f.s.length;
+ $('prev').disabled=step===0;$('next').disabled=step===f.s.length-1;
+ [].forEach.call($('tabs').querySelectorAll('button'),function(b,i){b.setAttribute('aria-pressed',i===cur)});
+}
+function pick(i){cur=i;var s=F[i].s,b=0;s.forEach(function(m,j){if(m.st.length>s[b].st.length)b=j});if(F[i].b)b=s.findIndex(function(m){return m.bad});step=b;draw()}
+function go(n){step=Math.max(0,Math.min(F[cur].s.length-1,step+n));draw()}
+$('tabs').innerHTML=F.map(function(f,i){return'<button class="'+(f.b?'bad':'')+'" data-i="'+i+'">'+f.n+'</button>'}).join('')+'<div class="key"><span><i style="background:#8fcabd"></i>我们的代码</span><span><i style="background:#bcc5ce"></i>Spring</span></div>';
+$('tabs').onclick=function(e){if(e.target.dataset.i)pick(+e.target.dataset.i)};
+$('svg').onclick=function(e){if(e.target.dataset.i){step=+e.target.dataset.i;draw()}};
+$('prev').onclick=function(){go(-1)};$('next').onclick=function(){go(1)};
+document.onkeydown=function(e){if(e.key==='ArrowDown'||e.key==='ArrowRight'){e.preventDefault();go(1)}if(e.key==='ArrowUp'||e.key==='ArrowLeft'){e.preventDefault();go(-1)}};
+pick(Math.min(F.length-1,+location.hash.slice(1)||0));
+</script>
+</body></html>
