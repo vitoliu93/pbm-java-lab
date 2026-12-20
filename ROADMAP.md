@@ -1,6 +1,6 @@
 # ROADMAP.md — 迷你 PBM Java 微服务渐进路线
 
-> **当前状态**：`L1 进行中（已完成第 1 步主流程、第 2 步出错路径；待做：第 3 步风险演示）`
+> **当前状态**：`L1 已完成（l1-done），L2 进行中`
 > 配套规则见 [AGENTS.md](AGENTS.md)。每完成一层更新本文件状态，并打 git tag（`l1-done` ~ `l6-done`）。
 
 ---
@@ -30,7 +30,8 @@
 - **本层只加**：
   - 单模块 Maven 工程 + Spring Boot 3.x；
   - 内存 `Map` 模拟存储，只做 `order` 下单与查询 2 个接口；
-  - 统一五字段响应体、业务错误码、全局异常处理（`@RestControllerAdvice`）、参数校验（`@Valid`）、请求头解析拦截器。
+  - 统一五字段响应体、业务错误码、全局异常处理（`@RestControllerAdvice`）、参数校验（`@Valid`）、请求头解析拦截器；
+  - 业务规则测试（JUnit）与接口测试（`@SpringBootTest` + `MockMvc`）。
 - **严禁提前引入**：数据库、MyBatis、Redis、Nacos、Dubbo、Docker/K8s。
 - **看懂目标**：把 NestJS / FastAPI 概念完整映射到 Spring Boot 3；熟悉 Maven `pom.xml` 和 `dependency:tree`；熟悉 Java 基础类型、集合、`Optional`、`java.time`、`BigDecimal`、受检异常 vs `RuntimeException`、Lombok 基础用法。
 - **风险清单**：

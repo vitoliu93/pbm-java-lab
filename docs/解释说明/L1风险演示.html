@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>L1 四种事故</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7f8;color:#1d2530;font:15px/1.55 -apple-system,"PingFang SC",sans-serif;padding:28px 32px 48px}
+main{max-width:1180px;margin:auto}
+h1{font-size:24px;margin:0 0 20px}h2{font-size:17px;margin:0 0 14px}
+section{background:#fff;border:1px solid #d5dbe1;border-radius:10px;padding:18px 20px;margin-bottom:18px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+pre,code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px}
+pre{margin:0;padding:12px 14px;border-radius:7px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:88px}
+.bad pre{background:#fdebe6}.good pre{background:#e2f2ee}
+.arr{text-align:center;color:#6d7783;line-height:1.7}
+.st{background:#e9edf1;border-radius:7px;padding:8px 12px;text-align:center;overflow-wrap:anywhere}
+.st.x{background:#c2371f;color:#fff}.st.o{background:#0b6e5f;color:#fff}
+.ask{margin:16px 0 0;padding-top:12px;border-top:1px solid #d5dbe1}.ask b{margin-right:10px}
+@media(max-width:760px){body{padding:18px 14px}.pair{grid-template-columns:1fr}pre{min-height:0}}
+</style></head><body><main><h1>L1 四种事故：左边出事，右边正确</h1>
+<section><h2>1. 金额差一分钱</h2><div class="pair"><div class="col bad"><pre>new BigDecimal(1.005)
+    .setScale(2, HALF_UP)</pre><div class="arr">↓</div><div class="st ">实际存的是 <code>1.00499999999999989…</code></div><div class="arr">↓</div><div class="st x">四舍五入得 <code>1.00</code>，少一分</div></div><div class="col good"><pre>new BigDecimal("1.005")
+    .setScale(2, HALF_UP)</pre><div class="arr">↓</div><div class="st ">实际存的是 <code>1.005</code></div><div class="arr">↓</div><div class="st o">四舍五入得 <code>1.01</code></div></div></div><p class="ask"><b>问 AI</b>金额有没有经过 <code>double</code> 或 <code>float</code>？</p></section>
+<section><h2>2. 金额相同，却判断为不等</h2><div class="pair"><div class="col bad"><pre>new BigDecimal("3870.30")
+    .equals(new BigDecimal("3870.3"))</pre><div class="arr">↓</div><div class="st ">连小数位数一起比</div><div class="arr">↓</div><div class="st x"><code>false</code>，对账误报不平</div></div><div class="col good"><pre>new BigDecimal("3870.30")
+    .compareTo(new BigDecimal("3870.3")) == 0</pre><div class="arr">↓</div><div class="st ">只比数值</div><div class="arr">↓</div><div class="st o"><code>true</code></div></div></div><p class="ask"><b>问 AI</b>比较金额用的是 <code>compareTo</code> 还是 <code>equals</code>？</p></section>
+<section><h2>3. 订单没存上，却返回成功</h2><div class="pair"><div class="col bad"><pre>try {
+    orderStore.save(order);
+} catch (Exception e) {
+}</pre><div class="arr">↓</div><div class="st ">存储失败，异常被吞，日志没有报错</div><div class="arr">↓</div><div class="st ">下单返回 <code>200000</code>，带订单号</div><div class="arr">↓</div><div class="st x">再查这个订单号：<code>404001</code> 订单不存在</div></div><div class="col good"><pre>orderStore.save(order);</pre><div class="arr">↓</div><div class="st ">存储失败，异常继续往上抛</div><div class="arr">↓</div><div class="st "><code>GlobalExceptionHandler</code> 记录完整错误日志</div><div class="arr">↓</div><div class="st o">下单返回 <code>500000</code> 系统异常</div></div></div><p class="ask"><b>问 AI</b>有没有 <code>catch</code> 之后既不抛出、也不处理失败的地方？</p></section>
+<section><h2>4. 手机号进了日志，订单在集合里找不到</h2><div class="pair"><div class="col bad"><pre>@Data
+public class BadOrder { … }</pre><div class="arr">↓</div><div class="st x">打印订单：<code>BadOrder(orderNo=A001, status=INIT, operatorPhoneNo=13800000000)</code></div><div class="arr">↓</div><div class="st ">放进 <code>HashSet</code>，再把状态改成 <code>COMPLETED</code></div><div class="arr">↓</div><div class="st x"><code>set.contains(order)</code> 得 <code>false</code></div></div><div class="col good"><pre>@Getter
+@Setter
+public class OrderDO { … }</pre><div class="arr">↓</div><div class="st o">打印订单：<code>com.pbm.order.entity.OrderDO@75b84c92</code></div><div class="arr">↓</div><div class="st ">放进 <code>HashSet</code>，再把状态改成 <code>COMPLETED</code></div><div class="arr">↓</div><div class="st o"><code>set.contains(order)</code> 得 <code>true</code></div></div></div><p class="ask"><b>问 AI</b><code>DO</code> 类有没有用 <code>@Data</code>？日志会不会打印整个对象？</p></section>
+</main></body></html>
