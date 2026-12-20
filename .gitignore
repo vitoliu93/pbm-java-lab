@@ -30,6 +30,10 @@ hs_err_pid*
 replay_pid*
 *.hprof
 
+# Open Artifacts 截图缓存
+_agent/
+.artifact-server.json
+
 # OS
 .DS_Store
 Thumbs.db

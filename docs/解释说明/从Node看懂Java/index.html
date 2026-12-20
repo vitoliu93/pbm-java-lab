@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>从 Node.js 看懂 Java</title>
+<meta name="description" content="写给熟悉 Node.js 和 NestJS 的工程师的 Java、Spring Boot 对照页。左右两边逐步演示程序启动时代码怎么连起来，可以切换漏登记的情况；另有请求流程、工具链、线程模型、报错时机的对照图和一张名词对照表。">
+<style>
+/* 一栏阅读；每张图里 Node 恒为绿色，Java 恒为蓝色，红色只表示出错 */
+:root{
+  --ground:#f5f7f7;--surface:#fff;--ink:#17201f;--quiet:#586563;--line:#cfd7d5;
+  --node:#19733f;--node-bg:#e1f1e7;--java:#2456a6;--java-bg:#e3ebf8;--bad:#b3261e;--bad-bg:#fbe7e5;
+  --text:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:light}
+@media(prefers-color-scheme:dark){:root{
+  --ground:#151a1a;--surface:#1d2423;--ink:#e6ecea;--quiet:#9eaba8;--line:#3a4543;
+  --node:#7ccf9b;--node-bg:#1f3a2b;--java:#94b8f2;--java-bg:#22324d;--bad:#f2968d;--bad-bg:#47231f;
+  color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.65 var(--text)}
+main{max-width:1120px;margin:auto;padding:44px 24px 80px;display:grid;grid-template-columns:minmax(0,1fr);gap:72px}
+h1{font-size:40px;line-height:1.2;margin:0 0 14px;letter-spacing:-.01em}
+h2{font-size:26px;line-height:1.3;margin:0 0 8px}
+p{margin:0;max-width:38em}.lead{font-size:19px}
+section>p{color:var(--quiet)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+.n{color:var(--node)}.j{color:var(--java)}b.n,b.j{font-weight:650}
+figure{margin:24px 0 0}figcaption{margin-top:14px;max-width:44em}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--ink);font:14px var(--text)}
+svg .m{font-family:var(--mono);font-size:12.5px}svg .q{fill:var(--quiet)}svg .tn{fill:var(--node)}svg .tj{fill:var(--java)}svg .tb{fill:var(--bad)}
+.mid{text-anchor:middle}.end{text-anchor:end}
+/* 主图 */
+.ctl{display:flex;flex-wrap:wrap;gap:14px 36px;margin-top:22px}
+fieldset{border:0;margin:0;padding:0;min-width:0}legend{padding:0;color:var(--quiet);font-size:15px;margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:15.5px;min-height:42px;padding:7px 15px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--quiet)}button:focus-visible{outline:2px solid var(--java);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--ground)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:20px}
+.side{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 18px 20px}
+.side h3{margin:0;font-size:19px}.cap{min-height:3.3em;margin:4px 0 10px;color:var(--ink)}
+.side svg{min-width:430px}
+.out{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);min-height:5.2em}
+.out b{display:block}.out.bad b{color:var(--bad)}.out code{overflow-wrap:anywhere}
+.g{transition:opacity .25s}@media(prefers-reduced-motion:reduce){.g{transition:none}}
+.wide svg{min-width:900px}.thr svg{min-width:680px;max-width:860px}
+/* 表 */
+table{border-collapse:collapse;width:100%;min-width:720px}
+th,td{text-align:left;padding:11px 14px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{color:var(--quiet);font-weight:500;font-size:15px}tbody th{font-weight:500}
+.when td,.when thead th+th{text-align:center;width:17%}.when th:first-child{width:32%}
+.hit{border-radius:6px;padding:7px 9px;display:block;font-size:15px;line-height:1.45;background:var(--java-bg);color:var(--ink)}
+.hit.never{background:var(--bad-bg)}.when thead th.nv{color:var(--bad)}
+.words td:nth-child(1){width:25%}.words td:nth-child(2){width:27%}
+@media(max-width:820px){.pair{grid-template-columns:minmax(0,1fr)}.cap,.out{min-height:0}main{padding:28px 16px 56px;gap:56px}h1{font-size:31px}h2{font-size:23px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>从 Node.js 看懂 Java</h1>
+<p class="lead">最大的差别在代码怎么连到一起：<b class="n">Node.js 靠你一路 <code>import</code></b>，<b class="j">Spring 靠启动时扫描和登记</b>。下面都用我们的订单服务举例。</p>
+</header>
+
+<section id="connect">
+<h2>程序启动时，代码怎么连起来</h2>
+<p>两边走的是同样四步，差别在第 2 步：怎么找到其他代码。</p>
+<div class="ctl">
+<fieldset><legend>看到第几步</legend><div class="seg" id="steps"></div></fieldset>
+<fieldset><legend>如果漏了一样</legend><div class="seg" id="cases"></div></fieldset>
+</div>
+<div class="pair">
+<div class="side"><h3 class="n">NestJS</h3><p class="cap" id="capN" aria-live="polite"></p><div class="scroll"><svg id="svgN" viewBox="0 0 520 440" role="img"></svg></div><div class="out" id="outN"></div></div>
+<div class="side"><h3 class="j">Spring Boot</h3><p class="cap" id="capJ" aria-live="polite"></p><div class="scroll"><svg id="svgJ" viewBox="0 0 520 440" role="img"></svg></div><div class="out" id="outJ"></div></div>
+</div>
+</section>
+
+<section id="request">
+<h2>一个请求经过哪几站</h2>
+<p>站点几乎一一对应，换个名字而已。</p>
+<figure><div class="scroll wide" id="railReq"></div>
+<figcaption>中途任何一站抛出异常，都跳过后面的站，直接去出错处理。前提是没人在半路把异常 <code>catch</code> 住。</figcaption></figure>
+</section>
+
+<section id="tools">
+<h2>从依赖清单到跑起来</h2>
+<p>Spring Boot 的位置相当于 NestJS，不是 Node.js。运行代码的是 JVM。</p>
+<figure><div class="scroll wide" id="railTool"></div>
+<figcaption>还有一处不同：装了 <code>@nestjs/typeorm</code>，要自己写进 <code>AppModule</code> 才生效；<code>pom.xml</code> 里加了名字带 <code>starter</code> 的包，Spring Boot 启动时会自动启用它。</figcaption></figure>
+</section>
+
+<section id="threads">
+<h2>三个请求同时到</h2>
+<p>每个请求都是：算一下，等数据库，再算一下。时长是示意。</p>
+<figure><div class="scroll thr" id="thr"></div>
+<figcaption>Java 的线程会停在原地等，所以代码可以从上到下直着写，不需要 <code>await</code>。代价是多个线程会同时进入同一个 <code>OrderService</code> 对象，<b>不能把某个请求的数据存在它的成员变量里</b>，否则会串到别人的请求上。</figcaption></figure>
+</section>
+
+<section id="silent">
+<h2>写错了，什么时候才会知道</h2>
+<p>越靠右越危险。最右一列编译、启动、调用都不报错，只能靠测试发现。</p>
+<figure><div class="scroll"><table class="when">
+<thead><tr><th scope="col">写错的地方</th><th scope="col">编译时</th><th scope="col">启动时</th><th scope="col">调用时</th><th scope="col" class="nv">一直不报错</th></tr></thead>
+<tbody id="when"></tbody></table></div>
+<figcaption>除了第一行，其余都在这个项目里实际制造过。</figcaption></figure>
+</section>
+
+<section id="words">
+<h2>名词对照</h2>
+<figure><div class="scroll"><table class="words">
+<thead><tr><th scope="col" class="n">Node.js / TypeScript</th><th scope="col" class="j">Java / Spring</th><th scope="col">要留意的差别</th></tr></thead>
+<tbody id="wordRows"></tbody></table></div></figure>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const arrow = (id, color) => '<marker id="' + id + '" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="' + color + '"/></marker>';
+
+/* ---------- 主图 ---------- */
+const STEPS = ['1 从 main 开始', '2 找到其他代码', '3 创建对象', '4 连起来'];
+const CASES = ['都没漏', '漏了 OrderService', '漏了异常处理'];
+const CAP = {
+  N: ['Node 执行 main.ts。', '顺着 import 一个个加载。没人 import 的文件，等于不存在。', '按你手写的名单创建对象：AppModule 里列的，加上 main.ts 里注册的。', '看构造器要什么类型，就把对应的对象传进去。'],
+  J: ['JVM 执行 PbmOrderApplication 的 main 方法。', 'Spring 把 com.pbm 下的类翻一遍，找贴了标签的。OrderDO 没贴，跳过。', '给每个贴了标签的类创建一个对象，登记下来。', '看构造器要什么类型，就把对应的对象传进去。']
+};
+const OUT = {
+  N: [['名单在你手里', '打开 main.ts 和 AppModule，就能看到用了谁。'],
+      ['启动失败', "<code>Nest can't resolve dependencies of the OrderController</code>"],
+      ['启动正常，也不报错', '出异常时，返回的是 Nest 默认格式。']],
+  J: [['名单看不到', '由标签和扫描范围决定。所以 GlobalExceptionHandler 没人 import，也能工作。'],
+      ['启动失败', "<code>required a bean of type 'OrderService' that could not be found</code>"],
+      ['启动正常，也不报错', '公共包没被扫描，操作人检查也一起失效。实测有 16 个测试失败。']]
+};
+let step = 3, kase = 0;
+
+function box(x, y, w, h, name, sub, o) {
+  o = o || {};
+  const c = o.c || 'var(--line)';
+  return '<g class="g" opacity="' + (o.dim ? .42 : 1) + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (o.r || 5) + '" fill="' + (o.f || 'var(--surface)') + '" stroke="' + c + '" stroke-width="1.5"' + (o.dash ? ' stroke-dasharray="5 4"' : '') + '/>' +
+    '<text class="m mid" x="' + (x + w / 2) + '" y="' + (y + (sub ? h / 2 - 3 : h / 2 + 4.5)) + '"' + (o.small ? ' style="font-size:11.2px"' : '') + '>' + esc(name) + '</text>' +
+    (sub ? '<text class="m mid ' + (o.subc || 'q') + '" x="' + (x + w / 2) + '" y="' + (y + h / 2 + 14) + '" style="font-size:11.2px">' + esc(sub) + '</text>' : '') + '</g>';
+}
+function edge(d, color, mk, show, dash) {
+  return '<path class="g" opacity="' + (show ? 1 : 0) + '" d="' + d + '" fill="none" stroke="' + color + '" stroke-width="1.6"' + (dash ? ' stroke-dasharray="4 4"' : '') + ' marker-end="url(#' + mk + ')"/>';
+}
+function label(x, y, t, cls, show) { return '<text class="g ' + cls + '" opacity="' + (show === false ? 0 : 1) + '" x="' + x + '" y="' + y + '">' + esc(t) + '</text>'; }
+
+/* 下半部分两边相同：运行中的对象 */
+function objects(xs, names, col, bg, mk, small) {
+  const s3 = step >= 2, noSvc = kase === 1, noEx = kase === 2;
+  let o = '<rect x="10" y="304" width="500" height="126" rx="8" fill="none" stroke="var(--line)" stroke-width="1.5"/>' + label((xs[0] + xs[1]) / 2, 326, '运行中的对象', 'q mid');
+  const w = 138, y = 344, h = 40;
+  const miss = [false, noSvc, noEx];
+  names.forEach((n, i) => {
+    const x = xs[i] - (small && i === 2 ? 84 : w / 2), ww = small && i === 2 ? 168 : w;
+    if (!s3) return;
+    if (miss[i]) o += box(x, y, ww, h, n, '', { c: 'var(--bad)', dash: 1, r: 20, f: 'none', small: small && i === 2 });
+    else o += box(x, y, ww, h, n, '', { c: col, f: bg, r: 20, dim: noSvc && i === 0, small: small && i === 2 });
+  });
+  const wire = step >= 3 && !noSvc;
+  const a = xs[1], b = xs[0];
+  o += edge('M' + a + ' 385 V404 H' + b + ' V387', col, mk, wire);
+  o += '<text class="g mid q" opacity="' + (wire ? 1 : 0) + '" x="' + (a + b) / 2 + '" y="420" style="font-size:12.5px">传进构造器</text>';
+  if (s3 && noSvc) o += label(xs[1], 404, '没有这个对象', 'tb mid');
+  if (step >= 3) o += '<text class="mid ' + (noEx ? 'tb' : 'q') + '" x="' + xs[2] + '" y="404" style="font-size:12.5px">' + (noEx ? '异常来了没人接' : noSvc ? '' : '等异常来时被调用') + '</text>';
+  return o;
+}
+function drawN() {
+  const g = 'var(--node)', s2 = step >= 1, s3 = step >= 2, xs = [92, 260, 428];
+  let o = '<defs>' + arrow('an', g) + '</defs>';
+  o += edge('M260 54V100', g, 'an', s2) + label(268, 82, 'import', 'm q', s2);
+  o += edge('M222 142L110 204', g, 'an', s2);
+  if (kase === 1) { o += edge('M260 142V204', 'var(--bad)', 'x', s2, 1) + label(270, 178, 'providers 里没写', 'tb', s2); }
+  else o += edge('M260 142V204', g, 'an', s2);
+  if (kase === 2) o += label(352, 120, 'main.ts 里没注册', 'tb', s2);
+  else o += edge('M336 35H428V204', g, 'an', s2) + label(436, 120, 'import', 'm q', s2);
+  o += box(184, 16, 152, 38, 'main.ts', '', { c: g, f: 'var(--node-bg)' });
+  o += box(184, 104, 152, 38, 'app.module.ts', '', { c: g, dim: !s2 });
+  o += box(14, 208, 156, 40, 'order.controller.ts', '', { c: g, dim: !s2, small: 1 });
+  o += box(184, 208, 152, 40, 'order.service.ts', '', { c: kase === 1 ? 'var(--line)' : g, dim: !s2, small: 1 });
+  o += box(350, 208, 156, 40, 'exception.filter.ts', '', { c: g, dim: !s2 || kase === 2, small: 1 });
+  xs.forEach((x, i) => { if (i !== kase || !kase) o += edge('M' + x + ' 250V340', g, 'an', s3, 1); });
+  o += objects(xs, ['OrderController', 'OrderService', 'ExceptionFilter'], g, 'var(--node-bg)', 'an');
+  $('svgN').innerHTML = o;
+}
+function drawJ() {
+  const b = 'var(--java)', s2 = step >= 1, s3 = step >= 2, xs = [91, 239, 418], noScan = kase === 2;
+  let o = '<defs>' + arrow('aj', b) + '</defs>';
+  const reg = (x, w, t, off) => '<rect x="' + x + '" y="98" width="' + w + '" height="160" rx="8" fill="' + (s2 && !off ? 'var(--java-bg)' : 'none') + '" stroke="' + (s2 && !off ? b : 'var(--line)') + '" stroke-width="1.5" stroke-dasharray="' + (s2 && !off ? '0' : '5 4') + '"/>' + label(x + 12, 119, t, 'm ' + (off ? 'tb' : 'q'));
+  o += reg(10, 310, 'com.pbm.order') + reg(330, 180, 'com.pbm.common', noScan && s2);
+  o += edge('M260 54V95', b, 'aj', s2) + label(270, 80, noScan ? '只扫描 com.pbm.order' : '扫描 com.pbm', noScan ? 'tb' : 'tj', s2);
+  o += box(160, 16, 200, 38, 'PbmOrderApplication', '', { c: b, f: 'var(--java-bg)' });
+  o += box(22, 130, 138, 48, 'OrderController', '@RestController', { c: b, dim: !s2, subc: 'tj' });
+  o += box(170, 130, 138, 48, 'OrderService', kase === 1 ? '没贴标签' : '@Service', { c: kase === 1 ? 'var(--bad)' : b, dim: !s2, subc: kase === 1 ? 'tb' : 'tj' });
+  o += box(109, 204, 112, 44, 'OrderDO', '没贴标签', { dim: true });
+  o += box(338, 130, 164, 48, 'GlobalExceptionHandler', '@RestControllerAdvice', { c: noScan ? 'var(--line)' : b, dim: !s2 || noScan, subc: 'tj', small: 1 });
+  if (noScan && s2) o += label(420, 214, '没扫到', 'tb mid');
+  if (s3) {
+    o += edge('M91 180V340', b, 'aj', true, 1);
+    if (kase !== 1) o += edge('M239 180V340', b, 'aj', true, 1);
+    if (!noScan) o += edge('M418 180V340', b, 'aj', true, 1);
+  }
+  o += objects(xs, ['OrderController', 'OrderService', 'GlobalExceptionHandler'], b, 'var(--java-bg)', 'aj', true);
+  $('svgJ').innerHTML = o;
+}
+function draw() {
+  drawN(); drawJ();
+  for (const s of ['N', 'J']) {
+    $('cap' + s).textContent = kase === 1 && step === 3 ? 'OrderController 的构造器要 OrderService，找不到，启动就停在这里。' : CAP[s][step];
+    const r = OUT[s][kase];
+    $('out' + s).innerHTML = '<b>' + r[0] + '</b>' + r[1];
+    $('out' + s).className = 'out' + (kase ? ' bad' : '');
+    $('svg' + s).setAttribute('aria-label', CAP[s][step] + (kase ? ' ' + CASES[kase] + '：' + r[0] : ''));
+  }
+  [...$('steps').children].forEach((b, i) => b.setAttribute('aria-pressed', i === step));
+  [...$('cases').children].forEach((b, i) => b.setAttribute('aria-pressed', i === kase));
+}
+STEPS.forEach((t, i) => { const b = document.createElement('button'); b.id = 'step-' + (i + 1); b.textContent = t; b.onclick = () => { step = i; draw(); }; $('steps').append(b); });
+CASES.forEach((t, i) => { const b = document.createElement('button'); b.id = 'case-' + i; b.textContent = t; b.onclick = () => { kase = i; if (i) step = 3; draw(); }; $('cases').append(b); });
+draw();
+
+/* ---------- 上下对照的线路图 ---------- */
+function rail(id, stops, err, aria) {
+  const W = 1060, n = stops.length, L = 118, gap = (W - L - 106) / (n - 1), Y = 108, H = err ? 300 : 196;
+  const X = i => L + 34 + i * gap;
+  let o = '<defs>' + arrow(id + 'a', 'var(--quiet)') + arrow(id + 'b', 'var(--bad)') + '</defs>';
+  o += '<text class="tn" x="0" y="52" style="font-weight:650">Node.js</text><text class="tj" x="0" y="172" style="font-weight:650">Java</text>';
+  for (let i = 0; i < n - 1; i++) o += '<path d="M' + (X(i) + 46) + ' ' + Y + 'H' + (X(i + 1) - 48) + '" stroke="var(--quiet)" stroke-width="1.6" fill="none" marker-end="url(#' + id + 'a)"/>';
+  stops.forEach((s, i) => {
+    const x = X(i);
+    o += '<rect x="' + (x - 44) + '" y="' + (Y - 17) + '" width="88" height="34" rx="17" fill="var(--surface)" stroke="var(--quiet)" stroke-width="1.5"/><text class="mid" x="' + x + '" y="' + (Y + 5) + '">' + s[0] + '</text>';
+    const put = (t, y, c) => t ? '<text class="mid ' + c + (/[\u4e00-\u9fff]/.test(t) ? '' : ' m') + '" x="' + x + '" y="' + y + '" style="font-size:13px">' + esc(t) + '</text>' : '';
+    o += put(s[1], s[2] ? 44 : 62, 'tn') + put(s[2], 64, 'q') + put(s[3], 160, 'tj') + put(s[4], 180, 'q');
+  });
+  if (err) {
+    const y = 214, c = (X(1) + X(n - 1)) / 2;
+    for (let i = 1; i < n; i++) o += '<path d="M' + X(i) + ' 194V' + y + '" stroke="var(--bad)" stroke-width="1.6"/>';
+    o += '<path d="M' + X(1) + ' ' + y + 'H' + X(n - 1) + '" stroke="var(--bad)" stroke-width="1.6"/><path d="M' + c + ' ' + y + 'V242" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#' + id + 'b)"/>';
+    o += '<rect x="' + (c - 52) + '" y="245" width="104" height="34" rx="17" fill="var(--bad-bg)" stroke="var(--bad)" stroke-width="1.5"/><text class="mid" x="' + c + '" y="267">出错处理</text>';
+    o += '<text class="m tn end" x="' + (c - 66) + '" y="267">' + err[0] + '</text><text class="m tj" x="' + (c + 66) + '" y="267">' + err[1] + '</text>';
+  }
+  $(id).innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + aria + '">' + o + '</svg>';
+}
+rail('railReq', [
+  ['总入口', 'app', '', 'DispatcherServlet', ''],
+  ['查身份', 'Guard', '', 'OperatorInterceptor', '要在 WebConfig 登记'],
+  ['查参数', 'ValidationPipe', 'class-validator', '@Valid', '@NotNull、@Positive'],
+  ['接请求', '@Controller()', '', '@RestController', 'OrderController'],
+  ['做业务', '@Injectable()', '', '@Service', 'OrderService'],
+  ['读写库', 'TypeORM', '', 'MyBatis', 'OrderMapper + XML']
+], ['Exception Filter', 'GlobalExceptionHandler'], '请求依次经过总入口、查身份、查参数、接请求、做业务、读写库，Node.js 和 Java 一一对应，出错时都转到出错处理。');
+rail('railTool', [
+  ['清单', 'package.json', '', 'pom.xml', ''],
+  ['下载', 'npm', '', 'Maven', ''],
+  ['存放', 'node_modules', '每个项目一份', '~/.m2/repository', '整台电脑共用'],
+  ['编译', 'tsc', '输出到 dist/', 'javac', '输出到 target/'],
+  ['运行', 'Node.js', '', 'JVM', '装 JDK 就有'],
+  ['框架', 'NestJS', '', 'Spring Boot', '']
+], null, '依赖清单、下载工具、存放位置、编译、运行环境、框架，Node.js 和 Java 的对应关系。');
+
+/* ---------- 线程 ---------- */
+(() => {
+  const L = 96, S = 7.4, x = t => L + t * S, N = 'ABC';
+  let o = '<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--java-bg)"/><path d="M0 0V7" stroke="var(--java)" stroke-width="1.6" opacity=".55"/></pattern></defs>';
+  const bar = (t, d, y, f, s, txt) => '<rect x="' + x(t) + '" y="' + y + '" width="' + d * S + '" height="28" fill="' + f + '" stroke="' + s + '" stroke-width="1.3"/>' + (txt ? '<text class="mid" x="' + x(t + d / 2) + '" y="' + (y + 19) + '">' + txt + '</text>' : '');
+  o += '<text class="tn" x="0" y="18" style="font-weight:650">Node.js：一个线程轮流干，等待时去做别的</text><text class="q" x="0" y="50">线程 1</text>';
+  o += '<rect x="' + x(0) + '" y="31" width="' + 90 * S + '" height="28" fill="none" stroke="var(--line)"/>';
+  for (let i = 0; i < 3; i++) {
+    o += bar(i * 10, 10, 31, 'var(--node-bg)', 'var(--node)', N[i]) + bar(60 + i * 10, 10, 31, 'var(--node-bg)', 'var(--node)', N[i]);
+    const y = 76 + i * 17;
+    o += '<path d="M' + x(10 + i * 10) + ' ' + y + 'H' + x(60 + i * 10) + '" stroke="var(--node)" stroke-width="2" stroke-dasharray="2 5"/><text class="end q" x="' + (x(10 + i * 10) - 8) + '" y="' + (y + 4) + '" style="font-size:12.5px">' + N[i] + ' 在等数据库</text>';
+  }
+  o += '<text class="tj" x="0" y="160" style="font-weight:650">Java：每个请求占一个线程，等待时线程也停着</text>';
+  for (let i = 0; i < 3; i++) {
+    const y = 173 + i * 37;
+    o += '<text class="q" x="0" y="' + (y + 19) + '">线程 ' + (i + 1) + '</text>' + bar(0, 10, y, 'var(--java-bg)', 'var(--java)', N[i]) + bar(10, 50, y, 'url(#hatch)', 'var(--java)', '') + bar(60, 10, y, 'var(--java-bg)', 'var(--java)', N[i]);
+    o += '<rect x="' + (x(35) - 46) + '" y="' + (y + 5) + '" width="92" height="18" rx="3" fill="var(--ground)"/><text class="mid" x="' + x(35) + '" y="' + (y + 19) + '" style="font-size:12.5px">等数据库</text>';
+  }
+  o += '<text class="q" x="' + x(0) + '" y="304" style="font-size:12.5px">时间</text><path d="M' + (x(0) + 34) + ' 300H' + x(90) + '" stroke="var(--quiet)" stroke-width="1.3" marker-end="url(#railToola)"/>';
+  $('thr').innerHTML = '<svg viewBox="0 0 780 314" role="img" aria-label="三个请求同时到：Node.js 用一个线程轮流处理，等数据库时去做别的；Java 用三个线程各处理一个，等数据库时线程停着。">' + o + '</svg>';
+})();
+
+/* ---------- 表 ---------- */
+$('when').innerHTML = [
+  ['<code>pom.xml</code> 没写依赖', 0, '找不到类'],
+  ['Service 漏写 <code>@Service</code>', 1, '找不到 bean'],
+  ['XML 的 <code>id</code> 和方法名不一致', 2, 'Invalid bound statement'],
+  ['参数前漏写 <code>@Valid</code>', 3, '校验规则全部不生效'],
+  ['<code>resultMap</code> 列名写错', 3, '字段读出来是 null'],
+  ['用 <code>this.</code> 调用带事务的方法', 3, '失败了，订单仍留在库里'],
+  ['异常被 <code>catch</code> 后没处理', 3, '没存上，却返回成功']
+].map(r => '<tr><th scope="row">' + r[0] + '</th>' + [0, 1, 2, 3].map(i => '<td>' + (i === r[1] ? '<span class="hit' + (i === 3 ? ' never' : '') + '">' + r[2] + '</span>' : '') + '</td>').join('') + '</tr>').join('');
+$('wordRows').innerHTML = [
+  ['import', 'import', 'Node.js 会加载并执行那个文件；Java 只是让你能写短名字'],
+  ['装饰器 @Xxx()', '注解 @Xxx', '装饰器是会执行的函数；注解只是标签，要有人来读才有用'],
+  ['@Injectable()', '@Service、@Component', '都默认全局只有一个对象'],
+  ['readonly', 'final', '都只管不能换对象，对象里面的内容照样能改'],
+  ['Request DTO', 'DTO', '前端传进来的数据'],
+  ['Response DTO', 'VO', '返回给前端的数据，不直接返回数据库对象'],
+  ['Entity', 'DO', '对应数据库表，字段最全'],
+  ['TypeORM、Prisma', 'MyBatis', 'SQL 自己写在 XML 里，Java 里只有接口'],
+  ['dataSource.transaction()', '@Transactional', '看到方法抛出异常才回滚，要写 rollbackFor = Exception.class'],
+  ['用 number 算钱', 'BigDecimal', '用字符串创建，用 compareTo 比较，不经过 double'],
+  ['.env + ConfigModule', 'application.yml', '放在 resources 目录，Spring Boot 按文件名自动读取'],
+  ['pnpm workspace', 'Maven 多模块', '改了公共模块要重新 mvn install，否则单独启动时用的是旧包'],
+  ['Jest', 'JUnit', '类名以 Test 结尾，否则可能被直接跳过'],
+  ['supertest', 'MockMvc', '不占端口，走完整条请求链路'],
+  ['jest.fn()、jest.spyOn()', 'Mockito', '造假对象，或让真对象在某一步出错'],
+  ['（TypeScript 不需要）', 'Lombok', '编译时生成 getter、setter，所以搜不到它们的定义']
+].map(r => '<tr><td class="mono">' + esc(r[0]) + '</td><td class="mono">' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td></tr>').join('');
+</script>
+</body>
+</html>

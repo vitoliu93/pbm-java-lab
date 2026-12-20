@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>微服务的本质</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7f8;color:#1d2530;font:16px/1.55 -apple-system,"PingFang SC",sans-serif;padding:28px 32px 48px}
+main{max-width:1240px;margin:auto}
+h1{font-size:26px;margin:0 0 18px}h2{font-size:18px;margin:0 0 14px}
+code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.88em}
+.bar{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:16px}
+button{font:inherit;border:1px solid #cbd3da;background:#fff;color:#1d2530;border-radius:8px;padding:8px 16px;cursor:pointer}
+button:hover{border-color:#6d7783}button:focus-visible{outline:2px solid #0b6e5f;outline-offset:2px}
+button[aria-pressed=true]{background:#1d2530;color:#fff;border-color:#1d2530}
+.two{display:grid;grid-template-columns:.8fr 1.2fr;gap:20px}
+section{background:#fff;border:1px solid #d5dbe1;border-radius:11px;padding:20px 22px;display:flex;flex-direction:column}
+.stage{display:grid;gap:0;flex:1;align-content:start}
+.mono{grid-template-columns:1fr}.micro{grid-template-columns:1fr 150px 1fr}
+.proc{border:2px solid #0b6e5f;border-radius:11px;padding:12px 14px 14px;background:#f2faf8;min-height:196px}
+.proc>b{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px;color:#0b5a4e}
+.proc>b span{font-weight:400;color:#6d7783;font-size:14px}
+.part{border-radius:7px;padding:9px 12px;background:#d5ece6;color:#0b5a4e;text-align:center}
+.part+.part{margin-top:8px}.com{background:#e9edf1;color:#4a5568;font-size:14.5px}
+.in{display:grid;grid-template-columns:1fr 74px 1fr;align-items:center}.in .part{margin:0}
+.lnk{text-align:center;font-size:13.5px;color:#4a5568;line-height:1.35}.lnk i{display:block;font-style:normal;font-size:22px;line-height:1.1}
+.net{align-self:center}
+.down{text-align:center;color:#6d7783;line-height:1.5}
+.db{background:#fff3c9;border-radius:50%/16px;padding:14px 10px;text-align:center}
+.res{margin-top:18px;border-radius:8px;padding:12px 15px;background:#e2f2ee;color:#0b5a4e;min-height:74px}
+.res.x{background:#fdebe6;color:#a52e19}
+.dead{border-color:#c2371f!important;background:#fdebe6!important;opacity:.75}.dead .part{background:#f3cfc5;color:#a52e19;text-decoration:line-through}
+.bad{color:#c2371f;font-weight:600}
+.trade{margin-top:20px;display:block}.t{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px}
+.t div{padding:10px 14px;border-radius:7px}.g{background:#e2f2ee;color:#0b5a4e}.c{background:#fdebe6;color:#a52e19}.t .h{background:none;padding:0;color:#6d7783;font-size:14.5px}
+@media(max-width:940px){body{padding:18px 14px}.two{grid-template-columns:1fr}}
+@media(max-width:600px){.micro{grid-template-columns:1fr}.net{padding:8px 0}.t{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>微服务：把一个程序里的方法调用，变成两个程序之间打电话</h1>
+<div class="bar" id="bar"></div>
+<div class="two">
+<section><h2>不拆：一个程序</h2>
+ <div class="stage mono">
+  <div class="proc" id="p0"><b>一个进程</b>
+   <div class="in"><div class="part">订单代码</div><div class="lnk"><i>→</i>方法调用</div><div class="part">会员代码</div></div>
+  </div>
+  <div class="down">↓ 一个事务</div><div class="db">一个数据库</div>
+ </div>
+ <div class="res" id="r0"></div>
+</section>
+<section><h2>拆开：两个程序</h2>
+ <div class="stage micro">
+  <div class="proc"><b>订单服务<span>端口 8080</span></b><div class="part">订单代码</div><div class="part com">自带一份公共代码<br><code>pbm-common-api</code></div></div>
+  <div class="lnk net" id="net"></div>
+  <div class="proc" id="p1"><b>会员服务<span>端口 8081</span></b><div class="part">会员代码</div><div class="part com">自带一份公共代码<br><code>pbm-common-api</code></div></div>
+  <div class="down">↓ 自己的事务</div><div></div><div class="down">↓ 自己的事务</div>
+  <div class="db"><code>pbm_order</code></div><div></div><div class="db"><code>pbm_member</code></div>
+ </div>
+ <div class="res" id="r1"></div>
+</section>
+</div>
+<section class="trade"><h2>拆开是一笔交换</h2><div class="t">
+<div class="h">得到</div><div class="h">付出</div>
+<div class="g">改会员，只发布会员服务</div><div class="c">改接口，两边要商量好</div>
+<div class="g">会员忙，只给会员加机器</div><div class="c">每次调用都可能慢、可能断</div>
+<div class="g">一个挂了，另一个还能干活</div><div class="c">两个库不能一起回滚</div>
+</div></section>
+</main><script>
+var S=[
+{n:'正常下单',net:'<i>⇄</i>HTTP<br>扣 1 次 / 已扣',r0:'订单和扣次数在一个事务里，一起成功。',r1:'会员服务扣次数，回复“已扣”；订单服务再写订单。各写各的库。'},
+{n:'会员代码崩溃',d0:1,d1:1,x0:1,net:'<i class="bad">✕</i><span class="bad">打不通</span>',r0:'整个程序停了，连查订单都不行。',r1:'只有会员服务停了。查订单照常，下单暂时失败。'},
+{n:'扣完次数，回复丢了',x1:1,net:'<i>→</i>扣 1 次<br><span class="bad">✕ 回复丢了</span>',r0:'同一个程序里没有“回复丢了”这回事：要么都成功，要么一起回滚。',r1:'次数已经扣了，订单服务却不知道扣没扣。重试可能扣两次，放弃可能白扣一次。'}];
+var $=function(i){return document.getElementById(i)};
+function show(i){var s=S[i];$('net').innerHTML=s.net;$('r0').textContent=s.r0;$('r1').textContent=s.r1;
+$('r0').className='res'+(s.x0?' x':'');$('r1').className='res'+(s.x1?' x':'');
+$('p0').classList.toggle('dead',!!s.d0);$('p1').classList.toggle('dead',!!s.d1);
+[].forEach.call($('bar').children,function(b,j){b.setAttribute('aria-pressed',i===j)})}
+S.forEach(function(s,i){var b=document.createElement('button');b.textContent=s.n;b.onclick=function(){show(i)};$('bar').appendChild(b)});
+show(Math.min(2,+location.hash.slice(1)||0));
+</script></body></html>
