@@ -10,6 +10,7 @@ public enum ErrorCode {
     OPERATOR_INVALID("401001", "操作人信息缺失或不合法"),
     ORDER_NOT_FOUND("404001", "订单不存在"),
     REQUEST_ID_CONFLICT("409001", "requestId 已用于另一笔订单"),
+    ORDER_STATUS_INVALID("409002", "订单当前状态不允许此操作"),
     SYSTEM_ERROR("500000", "系统异常，请稍后重试");
 
     private final String code;

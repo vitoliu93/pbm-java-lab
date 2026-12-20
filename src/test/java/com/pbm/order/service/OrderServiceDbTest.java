@@ -2,6 +2,7 @@ package com.pbm.order.service;
 
 import com.pbm.order.common.BusinessException;
 import com.pbm.order.common.ErrorCode;
+import com.pbm.order.dto.CloseOrderRequest;
 import com.pbm.order.dto.CreateOrderRequest;
 import com.pbm.order.mapper.OrderLogMapper;
 import com.pbm.order.vo.OrderVO;
@@ -99,6 +100,52 @@ class OrderServiceDbTest {
                 () -> orderService.createOrder(request, OPERATOR));
 
         assertThat(e.getErrorCode()).isEqualTo(ErrorCode.REQUEST_ID_CONFLICT);
+    }
+
+    @Test
+    @DisplayName("10 个人同时关同一笔订单：只有一个成功，只记一条关单日志")
+    void closeOrder_concurrent() throws Exception {
+        String orderNo = orderService.createOrder(buildRequest(), OPERATOR).getOrderNo();
+        ExecutorService pool = Executors.newFixedThreadPool(10);
+        List<Future<Boolean>> futures = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            futures.add(pool.submit(() -> {
+                try {
+                    orderService.closeOrder(orderNo, new CloseOrderRequest(), OPERATOR);
+                    return true;
+                } catch (BusinessException e) {
+                    assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ORDER_STATUS_INVALID);
+                    return false;
+                }
+            }));
+        }
+        int successCount = 0;
+        for (Future<Boolean> future : futures) {
+            if (future.get()) {
+                successCount++;
+            }
+        }
+        pool.shutdown();
+
+        assertThat(successCount).isEqualTo(1);
+        assertThat(countCloseLogs(orderNo)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("关单日志写入失败：订单状态退回 INIT")
+    void closeOrder_rollsBackWhenLogFails() {
+        String orderNo = orderService.createOrder(buildRequest(), OPERATOR).getOrderNo();
+        doThrow(new IllegalStateException("模拟日志写入失败")).when(orderLogMapper).insert(any());
+
+        assertThrows(IllegalStateException.class,
+                () -> orderService.closeOrder(orderNo, new CloseOrderRequest(), OPERATOR));
+
+        assertThat(orderService.getOrder(orderNo).getStatus()).isEqualTo("INIT");
+    }
+
+    private Integer countCloseLogs(String orderNo) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM t_order_log WHERE order_no = ?"
+                + " AND from_status = 'INIT' AND to_status = 'CLOSED'", Integer.class, orderNo);
     }
 
     private Integer countOrders(String requestId) {

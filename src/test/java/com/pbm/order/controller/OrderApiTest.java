@@ -164,6 +164,60 @@ class OrderApiTest {
                 .andExpect(jsonPath("$.subMessage").value(containsString("requestId")));
     }
 
+    @Test
+    @DisplayName("关单：状态变成 CLOSED，再关一次返回 409002")
+    void closeOrder() throws Exception {
+        String body = mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
+                        .contentType(MediaType.APPLICATION_JSON).content(validBody()))
+                .andReturn().getResponse().getContentAsString();
+        String closeUrl = URL + "/" + JsonPath.read(body, "$.result.orderNo") + "/close";
+
+        mockMvc.perform(post(closeUrl).header(OPERATOR_HEADER, OPERATOR)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"会员取消\"}"))
+                .andExpect(jsonPath("$.code").value("200000"))
+                .andExpect(jsonPath("$.result.status").value("CLOSED"))
+                .andExpect(jsonPath("$.result.closeReason").value("会员取消"));
+        mockMvc.perform(post(closeUrl).header(OPERATOR_HEADER, OPERATOR)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(jsonPath("$.code").value("409002"));
+    }
+
+    @Test
+    @DisplayName("关单：订单不存在返回 404001")
+    void closeOrder_notFound() throws Exception {
+        mockMvc.perform(post(URL + "/not-exist/close").header(OPERATOR_HEADER, OPERATOR)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(jsonPath("$.code").value("404001"));
+    }
+
+    @Test
+    @DisplayName("列表：按会员查询，不返回操作人手机号")
+    void queryOrders() throws Exception {
+        String memberId = String.valueOf(System.nanoTime());
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
+                    .contentType(MediaType.APPLICATION_JSON).content(validBody().replace("1001", memberId)));
+        }
+
+        mockMvc.perform(get(URL).header(OPERATOR_HEADER, OPERATOR)
+                        .param("memberId", memberId).param("status", "INIT")
+                        .param("pageNo", "2").param("pageSize", "2"))
+                .andExpect(jsonPath("$.code").value("200000"))
+                .andExpect(jsonPath("$.result.total").value(3))
+                .andExpect(jsonPath("$.result.list.length()").value(1))
+                .andExpect(jsonPath("$.result.list[0].operatorPhoneNo").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("列表：每页超过 100 条、状态写错，都返回 400001")
+    void queryOrders_invalidParams() throws Exception {
+        mockMvc.perform(get(URL).header(OPERATOR_HEADER, OPERATOR).param("pageSize", "101"))
+                .andExpect(jsonPath("$.code").value("400001"));
+        mockMvc.perform(get(URL).header(OPERATOR_HEADER, OPERATOR).param("status", "ABC"))
+                .andExpect(jsonPath("$.code").value("400001"))
+                .andExpect(jsonPath("$.subMessage").value("status格式不对"));
+    }
+
     private static String validBody() {
         return """
                 {"requestId":"%s","memberId":1001,"drugName":"阿达木单抗","quantity":3,"unitPrice":1290.10}

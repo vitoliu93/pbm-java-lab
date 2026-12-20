@@ -10,11 +10,14 @@ CREATE TABLE pbm_order.t_order (
     unit_price        DECIMAL(12, 2) NOT NULL COMMENT '单价',
     total_amount      DECIMAL(22, 2) NOT NULL COMMENT '总金额',
     status            VARCHAR(16)    NOT NULL COMMENT '订单状态',
+    close_reason      VARCHAR(255)   NULL COMMENT '关单原因',
     operator_phone_no VARCHAR(32)    NOT NULL COMMENT '操作人手机号',
     created_at        DATETIME(3)    NOT NULL COMMENT '创建时间',
+    updated_at        DATETIME(3)    NOT NULL COMMENT '更新时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_order_no (order_no),
-    UNIQUE KEY uk_request_id (request_id)
+    UNIQUE KEY uk_request_id (request_id),
+    KEY idx_member_id (member_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '订单表';
 
 CREATE TABLE pbm_order.t_order_log (

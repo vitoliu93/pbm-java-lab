@@ -17,5 +17,6 @@ public class OrderVO {
     private BigDecimal unitPrice;
     private BigDecimal totalAmount;
     private String status;
+    private String closeReason;
     private LocalDateTime createdAt;
 }

@@ -31,7 +31,8 @@ public class GlobalExceptionHandler {
     public ApiResponse<Void> handleValidation(MethodArgumentNotValidException e) {
         List<String> errors = new ArrayList<>();
         for (FieldError error : e.getBindingResult().getFieldErrors()) {
-            errors.add(error.getField() + error.getDefaultMessage());
+            String reason = error.isBindingFailure() ? "格式不对" : error.getDefaultMessage();
+            errors.add(error.getField() + reason);
         }
         return ApiResponse.fail(ErrorCode.PARAM_INVALID, String.join("; ", errors));
     }

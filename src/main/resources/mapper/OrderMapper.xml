@@ -12,28 +12,73 @@
         <result column="unit_price" property="unitPrice"/>
         <result column="total_amount" property="totalAmount"/>
         <result column="status" property="status"/>
+        <result column="close_reason" property="closeReason"/>
         <result column="operator_phone_no" property="operatorPhoneNo"/>
         <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
     </resultMap>
+
+    <sql id="Base_Column_List">
+        id, order_no, request_id, member_id, drug_name, quantity, unit_price,
+        total_amount, status, close_reason, operator_phone_no, created_at, updated_at
+    </sql>
+
+    <sql id="Query_Condition">
+        <where>
+            <if test="memberId != null">
+                AND member_id = #{memberId}
+            </if>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+        </where>
+    </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO t_order (order_no, request_id, member_id, drug_name, quantity, unit_price,
-                             total_amount, status, operator_phone_no, created_at)
+                             total_amount, status, close_reason, operator_phone_no, created_at, updated_at)
         VALUES (#{orderNo}, #{requestId}, #{memberId}, #{drugName}, #{quantity}, #{unitPrice},
-                #{totalAmount}, #{status}, #{operatorPhoneNo}, #{createdAt})
+                #{totalAmount}, #{status}, #{closeReason}, #{operatorPhoneNo}, #{createdAt}, #{updatedAt})
     </insert>
 
     <select id="selectByOrderNo" resultMap="BaseResultMap">
-        SELECT id, order_no, request_id, member_id, drug_name, quantity, unit_price,
-               total_amount, status, operator_phone_no, created_at
+        SELECT <include refid="Base_Column_List"/>
         FROM t_order
         WHERE order_no = #{orderNo}
     </select>
 
     <select id="selectByRequestId" resultMap="BaseResultMap">
-        SELECT id, order_no, request_id, member_id, drug_name, quantity, unit_price,
-               total_amount, status, operator_phone_no, created_at
+        SELECT <include refid="Base_Column_List"/>
         FROM t_order
         WHERE request_id = #{requestId}
     </select>
+
+    <select id="countByCondition" resultType="long">
+        SELECT COUNT(*)
+        FROM t_order
+        <include refid="Query_Condition"/>
+    </select>
+
+    <select id="selectByCondition" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM t_order
+        <include refid="Query_Condition"/>
+        ORDER BY id DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <update id="updateSelective">
+        UPDATE t_order
+        <set>
+            <if test="order.status != null">
+                status = #{order.status},
+            </if>
+            <if test="order.closeReason != null">
+                close_reason = #{order.closeReason},
+            </if>
+            updated_at = #{order.updatedAt}
+        </set>
+        WHERE order_no = #{order.orderNo}
+          AND status = #{fromStatus}
+    </update>
 </mapper>
