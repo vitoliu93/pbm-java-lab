@@ -17,4 +17,21 @@
         FROM t_member_card
         WHERE member_id = #{memberId}
     </select>
+
+    <select id="selectByMemberIdForUpdate" resultMap="BaseResultMap">
+        SELECT id, card_no, member_id, remaining_count, status, created_at, updated_at
+        FROM t_member_card
+        WHERE member_id = #{memberId}
+        FOR UPDATE
+    </select>
+
+    <update id="deduct">
+        UPDATE t_member_card
+        SET status = IF(remaining_count = #{count}, 'USED_UP', status),
+            remaining_count = remaining_count - #{count},
+            updated_at = #{updatedAt}
+        WHERE member_id = #{memberId}
+          AND status = 'ACTIVE'
+          AND remaining_count >= #{count}
+    </update>
 </mapper>

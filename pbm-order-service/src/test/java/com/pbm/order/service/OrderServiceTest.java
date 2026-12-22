@@ -2,11 +2,12 @@ package com.pbm.order.service;
 
 import com.pbm.common.BusinessException;
 import com.pbm.common.ErrorCode;
+import com.pbm.order.client.MemberClient;
 import com.pbm.order.dto.CreateOrderRequest;
 import com.pbm.order.entity.OrderDO;
-import com.pbm.order.mapper.OrderLogMapper;
 import com.pbm.order.mapper.OrderMapper;
 import com.pbm.order.vo.OrderVO;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -15,17 +16,31 @@ import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class OrderServiceTest {
 
     private final OrderMapper orderMapper = mock(OrderMapper.class);
-    private final OrderLogMapper orderLogMapper = mock(OrderLogMapper.class);
-    private final OrderService orderService = new OrderService(orderMapper, orderLogMapper);
+    private final OrderTransactionService orderTransactionService = mock(OrderTransactionService.class);
+    private final MemberClient memberClient = mock(MemberClient.class);
+    private final OrderService orderService = new OrderService(orderMapper, orderTransactionService, memberClient);
+
+    @BeforeEach
+    void setUp() {
+        doAnswer(invocation -> {
+            OrderDO order = invocation.getArgument(0);
+            when(orderMapper.selectByOrderNo(order.getOrderNo())).thenReturn(order);
+            return null;
+        }).when(orderTransactionService).insertOrder(any());
+        when(orderTransactionService.changeStatus(any(), any(), any(), any(), any())).thenReturn(true);
+    }
 
     @Test
-    @DisplayName("下单：总金额 = 单价 × 数量，状态为 INIT")
+    @DisplayName("下单：总金额 = 单价 × 数量，先存成 INIT")
     void createOrder_calculatesTotalAmount() {
         OrderVO order = orderService.createOrder(buildRequest(), "13800000000");
 
@@ -34,12 +49,12 @@ class OrderServiceTest {
     }
 
     @Test
-    @DisplayName("下单：交给 Mapper 的订单带有操作人")
+    @DisplayName("下单：保存的订单带有操作人")
     void createOrder_insertsOrderWithOperator() {
         OrderVO order = orderService.createOrder(buildRequest(), "13800000000");
 
         ArgumentCaptor<OrderDO> captor = ArgumentCaptor.forClass(OrderDO.class);
-        verify(orderMapper).insert(captor.capture());
+        verify(orderTransactionService).insertOrder(captor.capture());
         assertThat(captor.getValue().getOrderNo()).isEqualTo(order.getOrderNo());
         assertThat(captor.getValue().getOperatorPhoneNo()).isEqualTo("13800000000");
     }

@@ -1,6 +1,9 @@
 package com.pbm.order.controller;
 
 import com.jayway.jsonpath.JsonPath;
+import com.pbm.common.BusinessException;
+import com.pbm.common.ErrorCode;
+import com.pbm.order.client.MemberClient;
 import com.pbm.order.mapper.OrderMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -9,6 +12,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -37,6 +41,9 @@ class OrderApiTest {
     @MockitoSpyBean
     private OrderMapper orderMapper;
 
+    @MockitoBean
+    private MemberClient memberClient;
+
     @Test
     @DisplayName("下单后能查到同一个订单，且不返回操作人手机号")
     void createThenGet() throws Exception {
@@ -52,6 +59,7 @@ class OrderApiTest {
         mockMvc.perform(get(URL + "/" + orderNo).header(OPERATOR_HEADER, OPERATOR))
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.result.orderNo").value(orderNo))
+                .andExpect(jsonPath("$.result.status").value("DEDUCTED"))
                 .andExpect(jsonPath("$.result.totalAmount").value(3870.30))
                 .andExpect(jsonPath("$.result.createdAt").value(createdAt))
                 .andExpect(jsonPath("$.result.operatorPhoneNo").doesNotExist());
@@ -167,10 +175,15 @@ class OrderApiTest {
     @Test
     @DisplayName("关单：状态变成 CLOSED，再关一次返回 409002")
     void closeOrder() throws Exception {
-        String body = mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
-                        .contentType(MediaType.APPLICATION_JSON).content(validBody()))
+        String memberId = String.valueOf(System.nanoTime());
+        doThrow(new BusinessException(ErrorCode.DEDUCT_RESULT_UNKNOWN)).when(memberClient).deduct(any(), any(), any(), any());
+        mockMvc.perform(post(URL).header(OPERATOR_HEADER, OPERATOR)
+                        .contentType(MediaType.APPLICATION_JSON).content(validBody().replace("1001", memberId)))
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("500001"));
+        String body = mockMvc.perform(get(URL).header(OPERATOR_HEADER, OPERATOR).param("memberId", memberId))
                 .andReturn().getResponse().getContentAsString();
-        String closeUrl = URL + "/" + JsonPath.read(body, "$.result.orderNo") + "/close";
+        String closeUrl = URL + "/" + JsonPath.read(body, "$.result.list[0].orderNo") + "/close";
 
         mockMvc.perform(post(closeUrl).header(OPERATOR_HEADER, OPERATOR)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"会员取消\"}"))
@@ -200,7 +213,7 @@ class OrderApiTest {
         }
 
         mockMvc.perform(get(URL).header(OPERATOR_HEADER, OPERATOR)
-                        .param("memberId", memberId).param("status", "INIT")
+                        .param("memberId", memberId).param("status", "DEDUCTED")
                         .param("pageNo", "2").param("pageSize", "2"))
                 .andExpect(jsonPath("$.code").value("200000"))
                 .andExpect(jsonPath("$.result.total").value(3))

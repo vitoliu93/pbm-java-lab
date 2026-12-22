@@ -16,6 +16,12 @@ spring:
     username: pbm
     password: ${MYSQL_PASSWORD:pbm_dev}
 
+pbm:
+  member:
+    url: ${PBM_MEMBER_URL:http://localhost:8081}
+    connect-timeout: 1s
+    read-timeout: 3s
+
 mybatis:
   mapper-locations: classpath:mapper/*.xml
 

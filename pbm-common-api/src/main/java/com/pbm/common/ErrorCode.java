@@ -12,6 +12,10 @@ public enum ErrorCode {
     MEMBER_CARD_NOT_FOUND("404002", "会员权益卡不存在"),
     REQUEST_ID_CONFLICT("409001", "requestId 已用于另一笔订单"),
     ORDER_STATUS_INVALID("409002", "订单当前状态不允许此操作"),
+    BENEFIT_NOT_ENOUGH("409003", "权益次数不足"),
+    MEMBER_CARD_FROZEN("409004", "会员权益卡已冻结"),
+    DEDUCT_CONFLICT("409005", "该订单号已用于另一笔扣减"),
+    DEDUCT_RESULT_UNKNOWN("500001", "权益扣减结果未确定，请用同一个 requestId 重试"),
     SYSTEM_ERROR("500000", "系统异常，请稍后重试");
 
     private final String code;

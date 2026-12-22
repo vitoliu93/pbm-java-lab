@@ -2,19 +2,18 @@ package com.pbm.order.service;
 
 import com.pbm.common.BusinessException;
 import com.pbm.common.ErrorCode;
+import com.pbm.order.client.MemberClient;
 import com.pbm.order.common.OrderStatus;
 import com.pbm.order.dto.CloseOrderRequest;
 import com.pbm.order.dto.CreateOrderRequest;
 import com.pbm.order.dto.OrderQueryRequest;
 import com.pbm.order.entity.OrderDO;
-import com.pbm.order.entity.OrderLogDO;
-import com.pbm.order.mapper.OrderLogMapper;
 import com.pbm.order.mapper.OrderMapper;
 import com.pbm.order.vo.OrderVO;
 import com.pbm.order.vo.PageVO;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -24,18 +23,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Service
 public class OrderService {
 
     private final OrderMapper orderMapper;
-    private final OrderLogMapper orderLogMapper;
+    private final OrderTransactionService orderTransactionService;
+    private final MemberClient memberClient;
 
-    public OrderService(OrderMapper orderMapper, OrderLogMapper orderLogMapper) {
+    public OrderService(OrderMapper orderMapper, OrderTransactionService orderTransactionService,
+                        MemberClient memberClient) {
         this.orderMapper = orderMapper;
-        this.orderLogMapper = orderLogMapper;
+        this.orderTransactionService = orderTransactionService;
+        this.memberClient = memberClient;
     }
 
-    @Transactional(rollbackFor = Exception.class)
     public OrderVO createOrder(CreateOrderRequest request, String operatorPhoneNo) {
         BigDecimal quantity = BigDecimal.valueOf(request.getQuantity());
         BigDecimal totalAmount = request.getUnitPrice()
@@ -56,33 +58,49 @@ public class OrderService {
         order.setUpdatedAt(order.getCreatedAt());
 
         try {
-            orderMapper.insert(order);
+            orderTransactionService.insertOrder(order);
         } catch (DuplicateKeyException e) {
-            return getExistingOrder(request, e);
+            order = getExistingOrder(request, e);
+            if (!OrderStatus.INIT.name().equals(order.getStatus())) {
+                return toVO(order);
+            }
         }
 
-        insertLog(order.getOrderNo(), null, order.getStatus(), operatorPhoneNo, order.getCreatedAt());
-        return toVO(order);
+        deductBenefit(order, operatorPhoneNo);
+        return getOrder(order.getOrderNo());
     }
 
-    @Transactional(rollbackFor = Exception.class)
+    // 这里要等会员服务返回，不能放进事务
+    private void deductBenefit(OrderDO order, String operatorPhoneNo) {
+        String orderNo = order.getOrderNo();
+        try {
+            memberClient.deduct(orderNo, order.getMemberId(), order.getQuantity(), operatorPhoneNo);
+        } catch (BusinessException e) {
+            if (e.getErrorCode() != ErrorCode.DEDUCT_RESULT_UNKNOWN) {
+                orderTransactionService.changeStatus(orderNo, OrderStatus.INIT, OrderStatus.CLOSED,
+                        e.getMessage(), operatorPhoneNo);
+            }
+            throw e;
+        }
+
+        boolean changed = orderTransactionService.changeStatus(orderNo, OrderStatus.INIT, OrderStatus.DEDUCTED,
+                null, operatorPhoneNo);
+        if (!changed && !OrderStatus.DEDUCTED.name().equals(getOrder(orderNo).getStatus())) {
+            log.error("权益已扣减，但订单已不是 INIT，需要人工核对 orderNo={}", orderNo);
+            throw new BusinessException(ErrorCode.ORDER_STATUS_INVALID);
+        }
+    }
+
     public OrderVO closeOrder(String orderNo, CloseOrderRequest request, String operatorPhoneNo) {
         if (orderMapper.selectByOrderNo(orderNo) == null) {
             throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
         }
-
-        OrderDO update = new OrderDO();
-        update.setOrderNo(orderNo);
-        update.setStatus(OrderStatus.CLOSED.name());
-        update.setCloseReason(request.getReason());
-        update.setUpdatedAt(LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS));
-        int updatedRows = orderMapper.updateSelective(update, OrderStatus.INIT.name());
-        if (updatedRows == 0) {
+        boolean changed = orderTransactionService.changeStatus(orderNo, OrderStatus.INIT, OrderStatus.CLOSED,
+                request.getReason(), operatorPhoneNo);
+        if (!changed) {
             throw new BusinessException(ErrorCode.ORDER_STATUS_INVALID);
         }
-
-        insertLog(orderNo, OrderStatus.INIT.name(), OrderStatus.CLOSED.name(), operatorPhoneNo, update.getUpdatedAt());
-        return toVO(orderMapper.selectByOrderNo(orderNo));
+        return getOrder(orderNo);
     }
 
     public PageVO<OrderVO> queryOrders(OrderQueryRequest query) {
@@ -102,18 +120,7 @@ public class OrderService {
         return page;
     }
 
-    private void insertLog(String orderNo, String fromStatus, String toStatus,
-                           String operatorPhoneNo, LocalDateTime createdAt) {
-        OrderLogDO orderLog = new OrderLogDO();
-        orderLog.setOrderNo(orderNo);
-        orderLog.setFromStatus(fromStatus);
-        orderLog.setToStatus(toStatus);
-        orderLog.setOperatorPhoneNo(operatorPhoneNo);
-        orderLog.setCreatedAt(createdAt);
-        orderLogMapper.insert(orderLog);
-    }
-
-    private OrderVO getExistingOrder(CreateOrderRequest request, DuplicateKeyException e) {
+    private OrderDO getExistingOrder(CreateOrderRequest request, DuplicateKeyException e) {
         OrderDO existing = orderMapper.selectByRequestId(request.getRequestId());
         if (existing == null) {
             throw e;
@@ -125,7 +132,7 @@ public class OrderService {
         if (!sameRequest) {
             throw new BusinessException(ErrorCode.REQUEST_ID_CONFLICT);
         }
-        return toVO(existing);
+        return existing;
     }
 
     public OrderVO getOrder(String orderNo) {
