@@ -3,6 +3,7 @@ package com.pbm.order.service;
 import com.pbm.common.BusinessException;
 import com.pbm.common.ErrorCode;
 import com.pbm.order.client.MemberClient;
+import com.pbm.order.config.OrderProperties;
 import com.pbm.order.dto.CreateOrderRequest;
 import com.pbm.order.entity.OrderDO;
 import com.pbm.order.mapper.OrderMapper;
@@ -20,6 +21,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class OrderServiceTest {
@@ -27,7 +29,9 @@ class OrderServiceTest {
     private final OrderMapper orderMapper = mock(OrderMapper.class);
     private final OrderTransactionService orderTransactionService = mock(OrderTransactionService.class);
     private final MemberClient memberClient = mock(MemberClient.class);
-    private final OrderService orderService = new OrderService(orderMapper, orderTransactionService, memberClient);
+    private final OrderProperties orderProperties = new OrderProperties();
+    private final OrderService orderService =
+            new OrderService(orderMapper, orderTransactionService, memberClient, orderProperties);
 
     @BeforeEach
     void setUp() {
@@ -66,6 +70,18 @@ class OrderServiceTest {
                 () -> orderService.getOrder("not-exist"));
 
         assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("下单开关关闭：新订单返回 503001，不写库也不扣权益")
+    void createOrder_disabled() {
+        orderProperties.setCreateEnabled(false);
+
+        BusinessException e = assertThrows(BusinessException.class,
+                () -> orderService.createOrder(buildRequest(), "13800000000"));
+
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ORDER_CREATE_DISABLED);
+        verifyNoInteractions(orderTransactionService, memberClient);
     }
 
     private CreateOrderRequest buildRequest() {

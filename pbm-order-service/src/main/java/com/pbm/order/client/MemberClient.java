@@ -6,6 +6,7 @@ import com.pbm.common.ErrorCode;
 import com.pbm.common.dto.DeductBenefitRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -19,6 +20,7 @@ import java.util.List;
 
 @Slf4j
 @Component
+@RefreshScope
 public class MemberClient {
 
     private static final List<ErrorCode> REFUSED_CODES = List.of(
@@ -38,8 +40,7 @@ public class MemberClient {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(readTimeout);
         this.restClient = RestClient.builder().baseUrl(url).requestFactory(requestFactory).build();
-    }
-
+        log.info("会员服务客户端已创建 url={} connectTimeout={} readTimeout={}", url, connectTimeout, readTimeout); }
     public void deduct(String orderNo, Long memberId, Integer count, String operatorPhoneNo) {
         DeductBenefitRequest request = new DeductBenefitRequest();
         request.setOrderNo(orderNo);

@@ -4,6 +4,7 @@ import com.pbm.common.BusinessException;
 import com.pbm.common.ErrorCode;
 import com.pbm.order.client.MemberClient;
 import com.pbm.order.common.OrderStatus;
+import com.pbm.order.config.OrderProperties;
 import com.pbm.order.dto.CloseOrderRequest;
 import com.pbm.order.dto.CreateOrderRequest;
 import com.pbm.order.dto.OrderQueryRequest;
@@ -30,15 +31,22 @@ public class OrderService {
     private final OrderMapper orderMapper;
     private final OrderTransactionService orderTransactionService;
     private final MemberClient memberClient;
+    private final OrderProperties orderProperties;
 
     public OrderService(OrderMapper orderMapper, OrderTransactionService orderTransactionService,
-                        MemberClient memberClient) {
+                        MemberClient memberClient, OrderProperties orderProperties) {
         this.orderMapper = orderMapper;
         this.orderTransactionService = orderTransactionService;
         this.memberClient = memberClient;
+        this.orderProperties = orderProperties;
     }
 
     public OrderVO createOrder(CreateOrderRequest request, String operatorPhoneNo) {
+        // 只拦新订单。已有订单的重试要放行，否则扣减结果未确定的订单没法收尾
+        if (!orderProperties.isCreateEnabled() && orderMapper.selectByRequestId(request.getRequestId()) == null) {
+            throw new BusinessException(ErrorCode.ORDER_CREATE_DISABLED);
+        }
+
         BigDecimal quantity = BigDecimal.valueOf(request.getQuantity());
         BigDecimal totalAmount = request.getUnitPrice()
                 .multiply(quantity)

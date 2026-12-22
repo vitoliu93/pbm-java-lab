@@ -3,6 +3,7 @@ package com.pbm.order.service;
 import com.pbm.common.BusinessException;
 import com.pbm.common.ErrorCode;
 import com.pbm.order.client.MemberClient;
+import com.pbm.order.config.OrderProperties;
 import com.pbm.order.dto.CloseOrderRequest;
 import com.pbm.order.dto.CreateOrderRequest;
 import com.pbm.order.mapper.OrderLogMapper;
@@ -48,6 +49,9 @@ class OrderServiceDbTest {
 
     @Autowired
     private OrderService orderService;
+
+    @Autowired
+    private OrderProperties orderProperties;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -115,6 +119,23 @@ class OrderServiceDbTest {
         assertThat(order.getOrderNo()).isEqualTo(orderNo);
         assertThat(order.getStatus()).isEqualTo("DEDUCTED");
         verify(memberClient, times(2)).deduct(orderNo, 1001L, 3, OPERATOR);
+    }
+
+    @Test
+    @DisplayName("下单开关关闭：没收尾的订单仍能重试完成")
+    void createOrder_resumesWhenDisabled() {
+        CreateOrderRequest request = buildRequest();
+        String orderNo = createInitOrder(request);
+        doNothing().when(memberClient).deduct(any(), any(), any(), any());
+
+        orderProperties.setCreateEnabled(false);
+        try {
+            OrderVO order = orderService.createOrder(request, OPERATOR);
+            assertThat(order.getOrderNo()).isEqualTo(orderNo);
+            assertThat(order.getStatus()).isEqualTo("DEDUCTED");
+        } finally {
+            orderProperties.setCreateEnabled(true);
+        }
     }
 
     @Test

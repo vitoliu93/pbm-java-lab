@@ -20,5 +20,33 @@ services:
       timeout: 3s
       retries: 60
 
+  nacos:
+    image: nacos/nacos-server:v3.0.3
+    container_name: pbm-nacos
+    ports:
+      - "127.0.0.1:8848:8848"
+      - "127.0.0.1:9848:9848"
+      - "127.0.0.1:8180:8080"
+    environment:
+      TZ: Asia/Shanghai
+      MODE: standalone
+      JVM_XMS: 512m
+      JVM_XMX: 512m
+      # 只供本机学习：端口只绑 127.0.0.1，所以关掉登录
+      NACOS_AUTH_ENABLE: "false"
+      NACOS_AUTH_ADMIN_ENABLE: "false"
+      NACOS_AUTH_CONSOLE_ENABLE: "false"
+      NACOS_AUTH_TOKEN: bG9jYWwtZGV2LW9ubHktbmFjb3MtdG9rZW4tMDEyMzQ1Njc4OQ==
+      NACOS_AUTH_IDENTITY_KEY: local-dev
+      NACOS_AUTH_IDENTITY_VALUE: local-dev
+    volumes:
+      - nacos-data:/home/nacos/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8848/nacos/v3/admin/core/state/readiness"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
 volumes:
   mysql-data:
+  nacos-data:

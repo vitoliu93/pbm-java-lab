@@ -15,12 +15,11 @@ spring:
     url: jdbc:mysql://localhost:3306/pbm_order
     username: pbm
     password: ${MYSQL_PASSWORD:pbm_dev}
-
-pbm:
-  member:
-    url: ${PBM_MEMBER_URL:http://localhost:8081}
-    connect-timeout: 1s
-    read-timeout: 3s
+  cloud:
+    nacos:
+      config:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:dev}
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml
@@ -28,3 +27,11 @@ mybatis:
 logging:
   level:
     com.pbm.order.mapper: debug
+
+---
+# 自动化测试不连 Nacos，用 application-test.yml 里的值
+spring:
+  config:
+    activate:
+      on-profile: "!test"
+    import: "nacos:pbm-order.yaml?group=DEFAULT_GROUP&refreshEnabled=true"
