@@ -58,7 +58,7 @@ class MemberClientTest {
         });
         server.start();
         memberClient = new MemberClient("http://127.0.0.1:" + server.getAddress().getPort(),
-                Duration.ofSeconds(1), Duration.ofMillis(300));
+                Duration.ofSeconds(1), Duration.ofMillis(300), false, null);
     }
 
     @AfterEach

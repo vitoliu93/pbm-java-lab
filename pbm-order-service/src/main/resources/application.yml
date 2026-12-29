@@ -21,6 +21,16 @@ spring:
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
         namespace: ${NACOS_NAMESPACE:dev}
 
+dubbo:
+  application:
+    name: pbm-order
+    qos-enable: false
+  registry:
+    address: nacos://${NACOS_ADDR:127.0.0.1:8848}
+    register-mode: instance
+    parameters:
+      namespace: ${NACOS_NAMESPACE:dev}
+
 mybatis:
   mapper-locations: classpath:mapper/*.xml
 

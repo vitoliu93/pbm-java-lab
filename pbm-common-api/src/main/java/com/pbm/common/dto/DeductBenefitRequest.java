@@ -7,9 +7,13 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.io.Serializable;
+
 @Getter
 @Setter
-public class DeductBenefitRequest {
+public class DeductBenefitRequest implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     @NotBlank(message = "不能为空")
     @Size(max = 64, message = "最多 64 个字符")

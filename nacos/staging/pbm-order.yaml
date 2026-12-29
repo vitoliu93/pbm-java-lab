@@ -2,6 +2,7 @@ pbm:
   order:
     create-enabled: true
   member:
+    use-dubbo: false
     url: http://localhost:8081
     connect-timeout: 1s
     read-timeout: 5s
